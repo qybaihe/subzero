@@ -31,6 +31,7 @@ pnpm -r typecheck && pnpm -r test
 Read `features/README.md`, then follow the matching feature file:
 
 - `dsh-subagent-delegation`: `node scripts/verify-dsh-e2e.mjs`
+- `pi-kimi-tui-delegation`: `node scripts/verify-tui-e2e.mjs`
 - `codex-sandbox-delegation`: `pnpm -C packages/codex test`
 - `mcp-stdio-delegation`: `pnpm -C packages/mcp test && pnpm -C packages/kimi test`
 
@@ -52,3 +53,4 @@ Each helper removes its temporary `DSH_HOME`, `CODEX_HOME`, and workspace direct
 ## Helpers
 
 - `scripts/verify-dsh-e2e.mjs`: drives the real `dsh --profile headless` binary end to end and prints a JSON proof object on stdout.
+- `scripts/verify-tui-e2e.mjs`: drives the real interactive `pi` and `kimi` TUIs in a pseudo-terminal (PTY), captures rendered screens to `/tmp/subzero-verify/pi-tui.plain.txt` and `/tmp/subzero-verify/kimi-tui.plain.txt`, and verifies native subagent cards and workspace side effects. Set `SUBZERO_PTY_PYTHON` if no standalone `python3` is on `PATH`.

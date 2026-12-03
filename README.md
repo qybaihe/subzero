@@ -27,10 +27,10 @@ A main agent needs human interaction to clarify ambiguous goals and approve sens
 | --- | --- | --- |
 | [`@subzero/core`](./packages/core) | All hosts | Shared FreeHand loop, transcript validation and rollback, meter, and model policy |
 | [`@subzero/dsh`](./packages/dsh) | DeepSeek Harness | Cordis bundle registering a `subzero` `SubagentProvider` and the `subagent_freehand` tool, using DSH's native LLM routes and shell sandbox |
-| [`@subzero/pi`](./packages/pi) | Pi (`earendil-works/pi`) | Native extension registering a `subagent` tool with single and parallel delegation over Pi's model runtime |
+| [`@subzero/pi`](./packages/pi) | Pi (`earendil-works/pi`) | Native extension registering a `subagent` tool with single and parallel delegation, plus native `pi-tui` collapsed and expanded subagent cards with live meter and cost totals |
 | [`@subzero/mcp`](./packages/mcp) | Any MCP host | Stdio MCP server exposing `delegate` over OpenAI Chat, OpenAI Responses, or Anthropic Messages |
-| [`@subzero/kimi`](./packages/kimi) | Kimi Code (`MoonshotAI/kimi-code`) | `kimi.plugin.json` with a `freehand` agent profile, a `PreToolUse` routing hook, and `@subzero/mcp` |
-| [`@subzero/codex`](./packages/codex) | OpenAI Codex | `.codex-plugin/plugin.json` bundling `@subzero/mcp`, running bash inside `codex sandbox --permission-profile :workspace` |
+| [`@subzero/kimi`](./packages/kimi) | Kimi Code (`MoonshotAI/kimi-code`) | `kimi.plugin.json` with a `freehand` skill and agent profile, a `PreToolUse` hook that reroutes `Agent` and `AgentSwarm` calls to `@subzero/core`, and an atomic native installer |
+| [`@subzero/codex`](./packages/codex) | OpenAI Codex | `.codex-plugin/plugin.json` bundling `@subzero/mcp`, running bash inside `codex sandbox --permission-profile :workspace`, with automatic session `workdir` detection via a `SessionStart` hook |
 
 ## Quick start
 
@@ -46,9 +46,9 @@ A main agent needs human interaction to clarify ambiguous goals and approve sens
 2. Install the package for your host.
 
    - **DeepSeek Harness:** Open **Plugins → Add plugin**, select `./packages/dsh`, and install. Ask the main agent to use `subagent_freehand`, or switch the `standard` preset's `tool-subagent` row to `provider: subzero` as described in [`packages/dsh/README.md`](./packages/dsh/README.md).
-   - **Pi:** Run `pi -e ./packages/pi`, or install `@subzero/pi` as a Pi package. See [`packages/pi/README.md`](./packages/pi/README.md).
-   - **Kimi Code:** Run `/plugins install /absolute/path/to/subzero/packages/kimi` and `/reload`. Set `SUBZERO_API_KEY` or a provider API key in your environment. See [`packages/kimi/README.md`](./packages/kimi/README.md).
-   - **OpenAI Codex:** Register `packages/codex` through a local Codex marketplace and run `codex plugin add`. See [`packages/codex/README.md`](./packages/codex/README.md).
+   - **Pi:** Run `pi install /absolute/path/to/subzero/packages/pi`. The `subagent` tool renders native subagent cards in the Pi TUI (press `Ctrl+O` to expand task, output, and `[harness]` meter). See [`packages/pi/README.md`](./packages/pi/README.md).
+   - **Kimi Code:** Run `node packages/kimi/scripts/install.mjs --route-agent` and restart Kimi Code (or run `/reload`). Built-in `Agent` and `AgentSwarm` calls are rerouted to `mcp__subzero__delegate` on `@subzero/core`. Set `SUBZERO_API_KEY` or a provider API key in your environment. See [`packages/kimi/README.md`](./packages/kimi/README.md).
+   - **OpenAI Codex:** Register `packages/codex` through a local Codex marketplace and run `codex plugin add`, then approve Subzero's `SessionStart` hook in `/hooks`. The hook records your project directory automatically so `delegate` resolves `workdir` without manual input. See [`packages/codex/README.md`](./packages/codex/README.md).
 
 ## Security boundaries
 
@@ -70,10 +70,11 @@ pnpm -r build
 pnpm -r test
 ```
 
-Run the DeepSeek Harness end-to-end check against the real `dsh` binary with a local mock LLM server.
+Run the DeepSeek Harness headless check and the interactive Pi and Kimi Code TUI checks (driven through a real pseudo-terminal) against a local mock LLM server.
 
 ```bash
 node scripts/verify-dsh-e2e.mjs
+node scripts/verify-tui-e2e.mjs
 ```
 
 Research notes on FreeHand, DeepSeek Harness, Pi, Kimi Code, and Codex live in [`research/`](./research).

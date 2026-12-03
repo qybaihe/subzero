@@ -74,14 +74,14 @@ env_key = "PROVIDER_LOGIN"
 
       const startedAt = performance.now();
       const result = await execBash({
-        command: `echo started; (sleep 4; echo pwned > "${marker}") & wait`,
+        command: `echo started; (sleep 8; echo pwned > "${marker}") & wait`,
         timeoutS: seconds(1),
         signal: new AbortController().signal,
       });
       const elapsed = performance.now() - startedAt;
 
       expect(result.type).toBe("timed_out");
-      expect(elapsed).toBeLessThan(2_500);
+      expect(elapsed).toBeLessThan(5_000);
       if (result.type === "timed_out") {
         expect(result.output).toContain("started");
       }

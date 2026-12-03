@@ -17,5 +17,6 @@ This directory is the maintained source for verifying Subzero's user-facing dele
 ## Features
 
 - [DeepSeek Harness subagent delegation](./dsh-subagent-delegation.md) covers parent delegation to `subagent_freehand`, single-tool child execution, meter injection, and isolated transcript persistence.
+- [Pi and Kimi Code interactive TUI delegation](./pi-kimi-tui-delegation.md) covers real PTY-driven interactive TUI sessions, Pi native subagent cards (collapsed and expanded), and Kimi `Agent` rerouting to `mcp__subzero__delegate`.
 - [Codex sandboxed delegation](./codex-sandbox-delegation.md) covers plugin registration, `codex sandbox` confinement, timeout kill, HTTP 400 rollback, and workdir boundary enforcement.
 - [Standalone MCP and Kimi delegation](./mcp-stdio-delegation.md) covers MCP stdio `delegate`, Kimi plugin manifest wiring, and packed-plugin standalone startup.

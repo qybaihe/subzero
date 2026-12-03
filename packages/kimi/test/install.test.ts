@@ -281,6 +281,41 @@ describe("scripts/install.mjs", () => {
     expect(subzero?.futureField).toEqual({ keep: true });
   });
 
+  it("merges into an existing stdio mcpServers.subzero entry that omits transport", async () => {
+    const home = makeHome();
+    writeFileSync(
+      join(home, "mcp.json"),
+      JSON.stringify({
+        mcpServers: {
+          subzero: {
+            command: "node",
+            args: ["/old/subzero/dist/mcp-server.js"],
+            enabled: false,
+            startupTimeoutMs: 45000,
+            toolTimeoutMs: 600000,
+            env: {
+              SUBZERO_PROVIDER: "anthropic",
+              SUBZERO_API_KEY: "sk-user-secret",
+              SUBZERO_MODEL: "claude-sonnet-4-5",
+            },
+          },
+        },
+      }),
+    );
+
+    const result = await runInstall([], home);
+    expect(result.code).toBe(0);
+    const mcp = SubzeroMcpFileSchema.parse(JSON.parse(readFileSync(join(home, "mcp.json"), "utf8")));
+    const subzero = mcp.mcpServers.subzero;
+    const managedRoot = realpathSync(join(home, "plugins/managed/subzero"));
+    expect(subzero?.transport).toBe("stdio");
+    expect(subzero?.args).toEqual([join(managedRoot, "dist", "mcp-server.js")]);
+    expect(subzero?.enabled).toBe(false);
+    expect(subzero?.startupTimeoutMs).toBe(45000);
+    expect(subzero?.toolTimeoutMs).toBe(600000);
+    expect(subzero?.env?.SUBZERO_API_KEY).toBe("sk-user-secret");
+  });
+
   it("replaces a non-stdio mcpServers.subzero entry with a clean stdio config", async () => {
     const home = makeHome();
     writeFileSync(

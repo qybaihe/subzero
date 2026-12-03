@@ -273,7 +273,7 @@ export function resolveSessionWorkdir(options: {
       matches.push({ workdir, updatedAtMs: parseTimestampMs(record.updated_at), depth });
     }
   }
-  matches.sort((left, right) => right.updatedAtMs - left.updatedAtMs || left.depth - right.depth);
+  matches.sort((left, right) => left.depth - right.depth || right.updatedAtMs - left.updatedAtMs);
   return matches[0]?.workdir;
 }
 

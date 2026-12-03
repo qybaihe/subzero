@@ -460,6 +460,49 @@ describe("Codex delegate workdir resolution", () => {
     ).toBe(realpathSync(repoNew));
   });
 
+  it("prefers the nearest ancestor Codex session over a newer grandparent session", () => {
+    const root = setup();
+    const codexHome = join(root, "codex-home");
+    const pluginCache = join(codexHome, "plugins", "cache", "mkt", "subzero", "1.0.0");
+    const repoParent = join(root, "repo-parent");
+    const repoChild = join(root, "repo-child");
+    mkdirSync(pluginCache, { recursive: true });
+    mkdirSync(repoParent);
+    mkdirSync(repoChild);
+    const sessionsDir = join(codexHome, "subzero", "sessions");
+    mkdirSync(sessionsDir, { recursive: true });
+
+    writeFileSync(
+      join(sessionsDir, "parent.json"),
+      JSON.stringify({
+        session_id: "parent",
+        cwd: repoParent,
+        codex_pid: 6100,
+        updated_at: "2026-01-01T00:00:10.000Z",
+      }),
+    );
+    writeFileSync(
+      join(sessionsDir, "child.json"),
+      JSON.stringify({
+        session_id: "child",
+        cwd: repoChild,
+        codex_pid: 6200,
+        updated_at: "2026-01-01T00:00:05.000Z",
+      }),
+    );
+
+    const env = { CODEX_HOME: codexHome };
+    expect(resolveSessionWorkdir({ env, ancestorPids: [6200, 6100, 1] })).toBe(realpathSync(repoChild));
+    expect(
+      resolveDelegateWorkdir({
+        serverCwd: parseWorkdir(pluginCache),
+        requestedWorkdir: repoChild,
+        env,
+        ancestorPids: [6200, 6100, 1],
+      }),
+    ).toBe(realpathSync(repoChild));
+  });
+
   it("never routes to another session when no record matches this MCP server process tree", () => {
     const root = setup();
     const codexHome = join(root, "codex-home");

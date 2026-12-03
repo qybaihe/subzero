@@ -233,7 +233,11 @@ function loadMcpState(raw) {
 }
 
 function buildMcpServerRecord({ existing, managedRoot }) {
-  const base = isRecord(existing) && existing.transport === "stdio" ? existing : {};
+  const isStdio =
+    isRecord(existing) &&
+    (existing.transport === "stdio" ||
+      (existing.transport === undefined && typeof existing.command === "string" && existing.url === undefined));
+  const base = isStdio ? existing : {};
   return {
     ...base,
     transport: "stdio",

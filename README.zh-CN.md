@@ -27,10 +27,10 @@ Subzero 保留主代理的完整交互工具与审批流程。当主代理下发
 | --- | --- | --- |
 | [`@subzero/core`](./packages/core) | 全部宿主 | 共享的 FreeHand 循环、上下文校验与回滚、计量与模型策略 |
 | [`@subzero/dsh`](./packages/dsh) | DeepSeek Harness | Cordis Bundle，注册 `subzero` Provider 与 `subagent_freehand` 工具，原生复用 DSH 的模型路由与 Shell 沙箱 |
-| [`@subzero/pi`](./packages/pi) | Pi（`earendil-works/pi`） | 原生扩展，注册支持单任务与并行委派的 `subagent` 工具 |
+| [`@subzero/pi`](./packages/pi) | Pi（`earendil-works/pi`） | 原生扩展，注册支持单任务与并行委派的 `subagent` 工具，并在 Pi TUI 中渲染原生子代理卡片（状态、实时计量、成本汇总，支持展开详情） |
 | [`@subzero/mcp`](./packages/mcp) | 任意 MCP 宿主 | 基于官方 MCP SDK 的 stdio 服务，暴露 `delegate` 工具，支持 OpenAI Chat、OpenAI Responses 和 Anthropic Messages |
-| [`@subzero/kimi`](./packages/kimi) | Kimi Code（`MoonshotAI/kimi-code`） | `kimi.plugin.json` 插件，包含 `freehand` 子代理定义、`PreToolUse` 路由钩子与 `@subzero/mcp` |
-| [`@subzero/codex`](./packages/codex) | OpenAI Codex | `.codex-plugin/plugin.json` 原生插件，内嵌 `@subzero/mcp`，通过 `codex sandbox --permission-profile :workspace` 执行命令 |
+| [`@subzero/kimi`](./packages/kimi) | Kimi Code（`MoonshotAI/kimi-code`） | `kimi.plugin.json` 插件，包含 `freehand` 技能与子代理定义、将 `Agent`/`AgentSwarm` 无缝路由到 `@subzero/core` 的 `PreToolUse` 钩子，以及一键原子安装器 |
+| [`@subzero/codex`](./packages/codex) | OpenAI Codex | `.codex-plugin/plugin.json` 原生插件，内嵌 `@subzero/mcp`，通过 `codex sandbox --permission-profile :workspace` 执行命令，并通过 `SessionStart` 钩子自动识别项目 `workdir` |
 
 ## 快速开始
 
@@ -46,9 +46,9 @@ Subzero 保留主代理的完整交互工具与审批流程。当主代理下发
 2. 按你使用的宿主安装对应插件。
 
    - **DeepSeek Harness：** 打开 **Plugins → Add plugin**，选择 `./packages/dsh` 目录安装。让主代理调用 `subagent_freehand`，或按 [`packages/dsh/README.md`](./packages/dsh/README.md) 将 `standard` 预设的 `tool-subagent` 行改为 `provider: subzero`。
-   - **Pi：** 运行 `pi -e ./packages/pi`，或将 `@subzero/pi` 作为 Pi 包安装。详见 [`packages/pi/README.md`](./packages/pi/README.md)。
-   - **Kimi Code：** 运行 `/plugins install /absolute/path/to/subzero/packages/kimi` 和 `/reload`，并在环境变量中配置 `SUBZERO_API_KEY` 或对应厂商的 API Key。详见 [`packages/kimi/README.md`](./packages/kimi/README.md)。
-   - **OpenAI Codex：** 通过本地 marketplace 注册 `packages/codex` 并执行 `codex plugin add`。详见 [`packages/codex/README.md`](./packages/codex/README.md)。
+   - **Pi：** 运行 `pi install /absolute/path/to/subzero/packages/pi`。`subagent` 工具会在 Pi TUI 中渲染原生子代理卡片（按 `Ctrl+O` 展开任务、输出与 `[harness]` 计量行）。详见 [`packages/pi/README.md`](./packages/pi/README.md)。
+   - **Kimi Code：** 运行 `node packages/kimi/scripts/install.mjs --route-agent` 并重启 Kimi Code（或执行 `/reload`）。内置的 `Agent` 和 `AgentSwarm` 调用会被自动路由到基于 `@subzero/core` 的 `mcp__subzero__delegate`。请在环境变量中配置 `SUBZERO_API_KEY` 或对应厂商的 API Key。详见 [`packages/kimi/README.md`](./packages/kimi/README.md)。
+   - **OpenAI Codex：** 通过本地 marketplace 注册 `packages/codex` 并执行 `codex plugin add`，然后在 `/hooks` 菜单中信任 Subzero 的 `SessionStart` 钩子。该钩子会自动记录当前项目目录，调用 `delegate` 时无需手动传入 `workdir`。详见 [`packages/codex/README.md`](./packages/codex/README.md)。
 
 ## 安全边界
 
@@ -70,10 +70,11 @@ pnpm -r build
 pnpm -r test
 ```
 
-使用本地 Mock 模型服务，对真实的 `dsh` 二进制运行端到端验证。
+使用本地 Mock 模型服务，对真实的 `dsh` 无头模式以及交互式 Pi、Kimi Code TUI（通过真实伪终端驱动）运行端到端验证。
 
 ```bash
 node scripts/verify-dsh-e2e.mjs
+node scripts/verify-tui-e2e.mjs
 ```
 
 关于 FreeHand、DeepSeek Harness、Pi、Kimi Code 和 Codex 的调研报告位于 [`research/`](./research) 目录。

@@ -87,7 +87,8 @@ env_key = "CUSTOM_LLM_KEY"
       fileConfig: { providers: new Map() },
     });
     expect(config.kind).toBe("anthropic");
-    expect(config.route.model).toBe("claude-sonnet-4-5");
+    expect(config.mcp.model).toBe("claude-sonnet-4-5");
+    expect(config.mcp.provider).toBe("anthropic");
     expect(config.baseUrl).toBe("https://api.anthropic.com");
     expect(config.apiKey).toBe("sk-ant");
   });

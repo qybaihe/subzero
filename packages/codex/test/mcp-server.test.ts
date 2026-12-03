@@ -1,4 +1,5 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -51,12 +52,12 @@ describe("Subzero MCP stdio server", () => {
     return client;
   };
 
-  it("returns -32601 for server/discover, falls back to initialize, and lists delegate", async () => {
+  it("accepts server/discover fallback, initializes, and lists delegate", async () => {
     const client = makeClient({ SUBZERO_MODEL: "gpt-5.1" });
     const discover = await client.request("server/discover", {
       _meta: { "io.modelcontextprotocol/protocolVersion": "2026-07-28" },
     });
-    expect(discover).toMatchObject({ __rpcError: { code: -32_601 } });
+    expect(discover).toEqual({});
 
     const init = await client.initialize();
     expect(init).toMatchObject({
@@ -83,7 +84,7 @@ describe("Subzero MCP stdio server", () => {
     await client.initialize();
     const result = await client.request("tools/call", { name: "delegate", arguments: { task: "   " } });
     expect(result.isError).toBe(true);
-    expect(extractRpcText(result)).toContain("Invalid delegate arguments");
+    expect(extractRpcText(result)).toContain("Invalid arguments for tool delegate");
     expect(await client.request("ping")).toEqual({});
   });
 
@@ -117,13 +118,22 @@ describe("Subzero MCP stdio server", () => {
         });
       });
 
+      const workdir = makeTempDir("subzero-codex-work-");
+      tempDirs.push(workdir);
       try {
-        const client = makeClient({
-          SUBZERO_CODEX_BIN: codexBin ?? "",
-          SUBZERO_MODEL: "gpt-5.1",
-          OPENAI_API_KEY: "sk-test",
-          OPENAI_BASE_URL: `${mock.baseUrl}/v1`,
+        const client = new McpStdioClient({
+          cwd: workdir,
+          env: {
+            PATH: process.env.PATH ?? "/usr/bin:/bin",
+            HOME: process.env.HOME ?? workdir,
+            TMPDIR: process.env.TMPDIR ?? "/tmp",
+            SUBZERO_CODEX_BIN: codexBin ?? "",
+            SUBZERO_MODEL: "gpt-5.1",
+            OPENAI_API_KEY: "sk-test",
+            OPENAI_BASE_URL: `${mock.baseUrl}/v1`,
+          },
         });
+        clients.push(client);
         await client.initialize();
         const startedAt = performance.now();
         const result = await client.request("tools/call", {
@@ -156,7 +166,8 @@ describe("Subzero MCP stdio server", () => {
         expect(text).toMatch(/\[harness\] turn 3 \| context 420 tokens \| total in 870 \(cached 25\) out 95 \|/);
 
         const instructions = String(mock.requests[2]?.body.instructions ?? "");
-        expect(instructions).toContain(".subzero/sessions/");
+        expect(instructions).toContain(join(tmpdir(), "subzero-codex"));
+        expect(existsSync(join(workdir, ".subzero"))).toBe(false);
         const transcriptMatch = /transcript: (.+\/transcript\.json)/.exec(text);
         expect(transcriptMatch?.[1]).toBeDefined();
         const transcript = parseTranscriptJson(readFileSync(transcriptMatch?.[1] ?? "", "utf8"));
@@ -219,11 +230,14 @@ describe("Subzero MCP stdio server", () => {
       }
     }, 30_000);
 
-    it("aborts an in-flight sandboxed command on notifications/cancelled", async () => {
+    it("aborts an in-flight sandboxed command on notifications/cancelled and stays responsive", async () => {
       expect(codexBin).toBeDefined();
+      const workdir = makeTempDir("subzero-cancel-work-");
+      tempDirs.push(workdir);
+      const markerPath = join(workdir, "too-late.txt");
       const mock = await startMockHttpServer((_req, index) =>
         index === 0
-          ? openAiBashReply("slow1", "sleep 30 && echo too-late", { timeoutS: 60 })
+          ? openAiBashReply("slow1", `sleep 3 && echo too-late > "${markerPath}"`, { timeoutS: 30 })
           : openAiTextReply("should not reach second turn"),
       );
 
@@ -236,22 +250,27 @@ describe("Subzero MCP stdio server", () => {
         });
         await client.initialize();
         const startedAt = performance.now();
-        const requestId = 42;
-        const call = client.request(
-          "tools/call",
-          {
-            name: "delegate",
-            arguments: { task: "Run a slow command.", max_turns: 4 },
-          },
-          requestId,
-        );
+        void client
+          .request(
+            "tools/call",
+            {
+              name: "delegate",
+              arguments: { task: "Run a slow command.", max_turns: 4 },
+            },
+            42,
+          )
+          .catch(() => undefined);
 
-        await new Promise((resolve) => setTimeout(resolve, 500));
-        client.notify("notifications/cancelled", { requestId, reason: "user cancelled" });
-        const result = await call;
-        expect(performance.now() - startedAt).toBeLessThan(4_000);
-        expect(result.isError).toBe(true);
-        expect(extractRpcText(result)).toContain("Subzero aborted");
+        await new Promise((resolve) => setTimeout(resolve, 600));
+        client.notify("notifications/cancelled", { requestId: 42, reason: "user cancelled" });
+        await new Promise((resolve) => setTimeout(resolve, 1_000));
+
+        const pingMs = performance.now() - startedAt;
+        expect(await client.request("ping")).toEqual({});
+        expect(pingMs).toBeLessThan(3_000);
+
+        await new Promise((resolve) => setTimeout(resolve, 2_500));
+        expect(existsSync(markerPath)).toBe(false);
         expect(mock.requests).toHaveLength(1);
       } finally {
         await mock.close();

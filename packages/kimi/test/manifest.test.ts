@@ -31,7 +31,7 @@ describe("@subzero/kimi plugin manifest", () => {
     expect(server?.command).toBe("node");
     expect(server?.deferred).toBe(false);
     expect(server?.toolTimeoutMs).toBeGreaterThanOrEqual(1_800_000);
-    expect(server?.args?.[0]).toMatch(/@subzero\/mcp\/dist\/index\.js$/);
+    expect(server?.args?.[0]).toMatch(/@subzero\/mcp\/dist\/cli\.js$/);
     expect(() => KimiPluginManifestSchema.parse({ name: "bad name!" })).toThrow();
   });
 
@@ -47,7 +47,7 @@ describe("@subzero/kimi plugin manifest", () => {
       const resolvedEntry = join(PLUGIN_ROOT, relativeEntry);
       expect(existsSync(resolvedEntry)).toBe(true);
       expect(realpathSync(resolvedEntry)).toBe(
-        realpathSync(resolve(PLUGIN_ROOT, "../mcp/dist/index.js")),
+        realpathSync(resolve(PLUGIN_ROOT, "../mcp/dist/cli.js")),
       );
     }
   });

@@ -8,7 +8,7 @@
     "subzero": {
       "transport": "stdio",
       "command": "node",
-      "args": ["./node_modules/@subzero/mcp/dist/index.js"],
+      "args": ["./node_modules/@subzero/mcp/dist/cli.js"],
       "deferred": false,
       "startupTimeoutMs": 30000,
       "toolTimeoutMs": 3600000

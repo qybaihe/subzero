@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { startStdioMcpClient } from "./stdio-client.js";
 import type { StdioMcpClient } from "./stdio-client.js";
 
-const SERVER_PATH = resolve(dirname(fileURLToPath(import.meta.url)), "../dist/index.js");
+const SERVER_PATH = resolve(dirname(fileURLToPath(import.meta.url)), "../dist/cli.js");
 
 const ToolInfoSchema = z.object({
   name: z.string(),

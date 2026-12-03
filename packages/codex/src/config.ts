@@ -2,10 +2,10 @@ import { readFileSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { isAbsolute, join, resolve } from "node:path";
 import { z } from "zod";
-import type { ModelRoute, SubzeroPolicy } from "@subzero/core";
+import type { SubzeroPolicy } from "@subzero/core";
+import type { ResolvedModelConfig as McpResolvedModelConfig } from "@subzero/mcp";
 
 export type Workdir = string & { readonly __brand: "Workdir" };
-export type SessionDir = string & { readonly __brand: "SessionDir" };
 export type ApiKey = string & { readonly __brand: "ApiKey" };
 export type ProviderKind = "openai" | "anthropic";
 
@@ -24,7 +24,7 @@ export interface CodexFileConfig {
 }
 
 export interface ResolvedModelConfig {
-  readonly route: ModelRoute;
+  readonly mcp: McpResolvedModelConfig;
   readonly kind: ProviderKind;
   readonly baseUrl: string;
   readonly apiKey?: ApiKey;
@@ -37,17 +37,7 @@ const MAX_CONFIG_BYTES = 262_144;
 const ENV_VAR_NAME_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const DEFAULT_OPENAI_BASE_URL = "https://api.openai.com/v1";
 const DEFAULT_ANTHROPIC_BASE_URL = "https://api.anthropic.com";
-const DEFAULT_MODEL = "gpt-5.1";
-
-export const DelegateArgumentsSchema = z.object({
-  task: z.string().trim().min(1),
-  workdir: z.string().trim().min(1).optional(),
-  model: z.string().trim().min(1).optional(),
-  max_turns: z.number().int().min(1).max(100_000).optional(),
-  max_cost_usd: z.number().positive().max(1_000_000).optional(),
-});
-
-export type DelegateArguments = z.infer<typeof DelegateArgumentsSchema>;
+const DEFAULT_MODEL = "gpt-6-astra";
 
 export function parseWorkdir(raw: string): Workdir {
   const absolute = resolve(raw);
@@ -67,21 +57,12 @@ function isWorkdir(value: string): value is Workdir {
   return isAbsolute(value);
 }
 
-function isSessionDir(value: string): value is SessionDir {
-  return isAbsolute(value);
-}
-
 function isApiKey(value: string): value is ApiKey {
   return value.trim().length > 0;
 }
 
 const WorkdirSchema = z.string().refine(isWorkdir);
-const SessionDirSchema = z.string().refine(isSessionDir);
 const ApiKeySchema = z.string().trim().refine(isApiKey);
-
-export function parseSessionDir(raw: string): SessionDir {
-  return SessionDirSchema.parse(resolve(raw));
-}
 
 export function parseApiKey(raw: string | undefined): ApiKey | undefined {
   if (raw === undefined) {
@@ -463,16 +444,23 @@ export function resolveModelConfig(options: {
   const entry = selectProvider(inferredKind, explicitProvider ?? fileConfig.modelProvider, fileConfig);
   const defaultBaseUrl = inferredKind === "anthropic" ? DEFAULT_ANTHROPIC_BASE_URL : DEFAULT_OPENAI_BASE_URL;
   const envBaseUrl =
-    nonEmpty(env.SUBZERO_BASE_URL) ?? nonEmpty(inferredKind === "anthropic" ? env.ANTHROPIC_BASE_URL : env.OPENAI_BASE_URL);
+    nonEmpty(env.SUBZERO_API_BASE) ??
+    nonEmpty(env.SUBZERO_BASE_URL) ??
+    nonEmpty(inferredKind === "anthropic" ? env.ANTHROPIC_BASE_URL : env.OPENAI_BASE_URL);
   const baseUrl = (envBaseUrl ?? nonEmpty(entry?.baseUrl) ?? defaultBaseUrl).replace(/\/+$/, "");
   const { apiKey, checkedEnvVars } = resolveApiKey(inferredKind, entry, fileConfig, env);
   const requiresApiKey = entry === undefined || entry.envKey !== undefined;
+  const provider = inferredKind === "anthropic" ? "anthropic" : "openai-responses";
   const contextWindow = inferredKind === "anthropic" ? 200_000 : undefined;
   return {
-    route: {
-      provider: inferredKind,
+    mcp: {
+      provider,
       model,
+      apiBase: baseUrl,
+      stream: true,
+      maxTokens: 16_384,
       ...(contextWindow === undefined ? {} : { contextWindow }),
+      ...(apiKey === undefined ? {} : { apiKey }),
     },
     kind: inferredKind,
     baseUrl,

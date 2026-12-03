@@ -8,5 +8,5 @@ export default defineConfig({
   sourcemap: true,
   clean: true,
   dts: false,
-  noExternal: ["@subzero/core", "zod"],
+  noExternal: [/^@subzero\//, /^@modelcontextprotocol\//, "zod"],
 });

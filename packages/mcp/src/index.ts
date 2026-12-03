@@ -1,4 +1,3 @@
-import { pathToFileURL } from "node:url";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { createSubzeroMcpServer } from "./server.js";
@@ -24,13 +23,4 @@ export async function startStdioServer(options: SubzeroMcpOptions = {}): Promise
   process.once("SIGINT", shutdown);
   process.once("SIGTERM", shutdown);
   return server;
-}
-
-const invokedPath = process.argv[1];
-if (invokedPath !== undefined && import.meta.url === pathToFileURL(invokedPath).href) {
-  startStdioServer().catch((error: unknown) => {
-    const message = error instanceof Error ? error.message : String(error);
-    process.stderr.write(`subzero-mcp failed to start: ${message}\n`);
-    process.exit(1);
-  });
 }

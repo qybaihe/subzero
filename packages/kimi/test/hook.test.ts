@@ -1,0 +1,192 @@
+import { spawn } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { z } from "zod";
+import { afterEach, describe, expect, it } from "vitest";
+
+const HOOK_PATH = resolve(dirname(fileURLToPath(import.meta.url)), "../hooks/pre-tool-use.mjs");
+
+const UpdatedInputOutputSchema = z.object({
+  hookSpecificOutput: z.object({
+    updatedInput: z.record(z.string(), z.unknown()),
+  }),
+});
+
+interface HookRunResult {
+  readonly code: number | null;
+  readonly stdout: string;
+  readonly stderr: string;
+}
+
+function runHook(payload: unknown, env: Record<string, string> = {}): Promise<HookRunResult> {
+  return new Promise((resolvePromise, reject) => {
+    const child = spawn(process.execPath, [HOOK_PATH], {
+      env: { ...process.env, ...env },
+      stdio: ["pipe", "pipe", "pipe"],
+    });
+    let stdout = "";
+    let stderr = "";
+    child.stdout.setEncoding("utf8");
+    child.stderr.setEncoding("utf8");
+    child.stdout.on("data", (chunk: string) => {
+      stdout += chunk;
+    });
+    child.stderr.on("data", (chunk: string) => {
+      stderr += chunk;
+    });
+    child.on("error", reject);
+    child.on("close", (code) => resolvePromise({ code, stdout, stderr }));
+    child.stdin.end(typeof payload === "string" ? payload : JSON.stringify(payload));
+  });
+}
+
+function agentPayload(toolInput: Record<string, unknown>, toolName = "Agent"): Record<string, unknown> {
+  return {
+    hook_event_name: "PreToolUse",
+    session_id: "session_test",
+    cwd: "/tmp/project",
+    tool_name: toolName,
+    tool_input: toolInput,
+    tool_call_id: "tool_1",
+  };
+}
+
+describe("PreToolUse hook", () => {
+  const tempHomes: string[] = [];
+
+  const makeKimiHome = (config?: Record<string, unknown>): string => {
+    const home = mkdtempSync(join(tmpdir(), "subzero-kimi-home-"));
+    tempHomes.push(home);
+    if (config !== undefined) {
+      writeFileSync(join(home, "subzero.json"), JSON.stringify(config));
+    }
+    return home;
+  };
+
+  afterEach(() => {
+    for (const dir of tempHomes.splice(0)) {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("passes through by default when routing is not enabled", async () => {
+    const home = makeKimiHome();
+    const result = await runHook(agentPayload({ prompt: "fix bug", description: "fix", subagent_type: "coder" }), {
+      KIMI_CODE_HOME: home,
+    });
+    expect(result.code).toBe(0);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toBe("");
+  });
+
+  it("rewrites Agent subagent_type to freehand when enabled via env var", async () => {
+    const home = makeKimiHome();
+    const input = { prompt: "fix bug", description: "fix", subagent_type: "coder", run_in_background: false };
+    const result = await runHook(agentPayload(input), {
+      KIMI_CODE_HOME: home,
+      SUBZERO_KIMI_ROUTE_AGENT: "1",
+    });
+    expect(result.code).toBe(0);
+    expect(JSON.parse(result.stdout)).toEqual({
+      hookSpecificOutput: {
+        hookEventName: "PreToolUse",
+        updatedInput: { ...input, subagent_type: "freehand" },
+      },
+    });
+  });
+
+  it("fills subagent_type on Agent calls that omit it", async () => {
+    const home = makeKimiHome();
+    const result = await runHook(agentPayload({ prompt: "investigate", description: "investigate" }), {
+      KIMI_CODE_HOME: home,
+      SUBZERO_KIMI_ROUTE_AGENT: "true",
+    });
+    const parsed = UpdatedInputOutputSchema.parse(JSON.parse(result.stdout));
+    expect(parsed.hookSpecificOutput.updatedInput.subagent_type).toBe("freehand");
+  });
+
+  it("supports user-level subzero.json opt-in and env var opt-out precedence", async () => {
+    const home = makeKimiHome({ routeAgent: true, targetAgent: "freehand" });
+    const enabled = await runHook(agentPayload({ prompt: "p", description: "d" }), { KIMI_CODE_HOME: home });
+    expect(enabled.stdout).toContain('"subagent_type":"freehand"');
+
+    const disabled = await runHook(agentPayload({ prompt: "p", description: "d" }), {
+      KIMI_CODE_HOME: home,
+      SUBZERO_KIMI_ROUTE_AGENT: "0",
+    });
+    expect(disabled.code).toBe(0);
+    expect(disabled.stdout).toBe("");
+  });
+
+  it("never hijacks explore, plan, custom agents, or resumed agents", async () => {
+    const home = makeKimiHome({ routeAgent: true });
+    for (const input of [
+      { prompt: "p", description: "d", subagent_type: "explore" },
+      { prompt: "p", description: "d", subagent_type: "plan" },
+      { prompt: "p", description: "d", subagent_type: "reviewer" },
+      { prompt: "p", description: "d", resume: "agent-123" },
+      { prompt: "p", description: "d", subagent_type: "freehand" },
+    ]) {
+      const result = await runHook(agentPayload(input), { KIMI_CODE_HOME: home });
+      expect(result.code).toBe(0);
+      expect(result.stdout).toBe("");
+    }
+  });
+
+  it("rewrites AgentSwarm item spawns but passes through resume-only swarms", async () => {
+    const home = makeKimiHome({ routeAgent: true });
+    const swarm = await runHook(
+      agentPayload({ description: "parallel", prompt_template: "do {{item}}", items: ["a", "b"] }, "AgentSwarm"),
+      { KIMI_CODE_HOME: home },
+    );
+    const parsed = UpdatedInputOutputSchema.parse(JSON.parse(swarm.stdout));
+    expect(parsed.hookSpecificOutput.updatedInput.subagent_type).toBe("freehand");
+    expect(parsed.hookSpecificOutput.updatedInput.items).toEqual(["a", "b"]);
+
+    const resumeOnly = await runHook(
+      agentPayload({ description: "resume", resume_agent_ids: { "agent-1": "continue" } }, "AgentSwarm"),
+      { KIMI_CODE_HOME: home },
+    );
+    expect(resumeOnly.stdout).toBe("");
+  });
+
+  it("honors allowedModels and deniedModels routing policy", async () => {
+    const home = makeKimiHome({
+      routeAgent: true,
+      allowedModels: ["kimi-k3"],
+      deniedModels: ["kimi-k3-mini"],
+    });
+    const allowed = await runHook(agentPayload({ prompt: "p", description: "d", model: "moonshot/kimi-k3" }), {
+      KIMI_CODE_HOME: home,
+    });
+    expect(allowed.stdout).toContain('"subagent_type":"freehand"');
+
+    const denied = await runHook(agentPayload({ prompt: "p", description: "d", model: "kimi-k3-mini" }), {
+      KIMI_CODE_HOME: home,
+    });
+    expect(denied.stdout).toBe("");
+
+    const unlisted = await runHook(agentPayload({ prompt: "p", description: "d", model: "gpt-6-astra" }), {
+      KIMI_CODE_HOME: home,
+    });
+    expect(unlisted.stdout).toBe("");
+  });
+
+  it("fails open with empty output on non-delegation tools, malformed JSON, and wrong events", async () => {
+    const home = makeKimiHome({ routeAgent: true });
+    for (const payload of [
+      agentPayload({ command: "ls" }, "Bash"),
+      "{not json",
+      "",
+      "[]",
+      { hook_event_name: "PostToolUse", tool_name: "Agent", tool_input: { prompt: "p" } },
+      { hook_event_name: "PreToolUse", tool_name: "Agent", tool_input: "not-an-object" },
+    ]) {
+      const result = await runHook(payload, { KIMI_CODE_HOME: home });
+      expect(result.code).toBe(0);
+      expect(result.stdout).toBe("");
+    }
+  });
+});

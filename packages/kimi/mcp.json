@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "subzero": {
+      "transport": "stdio",
+      "command": "node",
+      "args": ["./node_modules/@subzero/mcp/dist/index.js"],
+      "deferred": false,
+      "startupTimeoutMs": 30000,
+      "toolTimeoutMs": 3600000
+    }
+  }
+}

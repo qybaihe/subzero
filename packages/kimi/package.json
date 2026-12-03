@@ -1,0 +1,38 @@
+{
+  "name": "@subzero/kimi",
+  "version": "0.1.0",
+  "description": "Kimi Code plugin packaging Subzero FreeHand-style subagents (agent profile, PreToolUse hook, and MCP server).",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./kimi.plugin.json": "./kimi.plugin.json",
+    "./mcp.json": "./mcp.json",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "agents",
+    "hooks",
+    "kimi.plugin.json",
+    "mcp.json",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "dependencies": {
+    "@subzero/mcp": "workspace:*",
+    "zod": "^4.6.7"
+  },
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  }
+}

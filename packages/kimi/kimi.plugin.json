@@ -1,0 +1,29 @@
+{
+  "name": "subzero",
+  "version": "0.1.0",
+  "description": "FreeHand-style minimal-loop subagents for Kimi Code: single Bash tool, self-managed context, and per-turn meter.",
+  "license": "MIT",
+  "agents": "./agents/",
+  "mcpServers": {
+    "subzero": {
+      "transport": "stdio",
+      "command": "node",
+      "args": ["./node_modules/@subzero/mcp/dist/index.js"],
+      "deferred": false,
+      "startupTimeoutMs": 30000,
+      "toolTimeoutMs": 3600000
+    }
+  },
+  "hooks": [
+    {
+      "event": "PreToolUse",
+      "matcher": "^(Agent|AgentSwarm)$",
+      "command": "node ./hooks/pre-tool-use.mjs",
+      "timeout": 5
+    }
+  ],
+  "interface": {
+    "displayName": "Subzero",
+    "shortDescription": "FreeHand-style minimal-loop subagents"
+  }
+}

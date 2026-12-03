@@ -1,0 +1,196 @@
+#!/usr/bin/env node
+import { readFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const DELEGATION_TOOLS = new Set(["Agent", "AgentSwarm"]);
+const TRUTHY = new Set(["1", "true", "yes", "on"]);
+const FALSY = new Set(["0", "false", "no", "off"]);
+const DEFAULT_TARGET_AGENT = "freehand";
+const DEFAULT_FROM_AGENTS = ["coder"];
+const MAX_STDIN_BYTES = 1_048_576;
+
+function isRecord(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function optionalString(value) {
+  return typeof value === "string" ? value : undefined;
+}
+
+function optionalStringArray(value) {
+  if (!Array.isArray(value) || !value.every((entry) => typeof entry === "string")) {
+    return undefined;
+  }
+  return value;
+}
+
+function parseBooleanFlag(raw) {
+  if (typeof raw !== "string") {
+    return undefined;
+  }
+  const normalized = raw.trim().toLowerCase();
+  if (TRUTHY.has(normalized)) {
+    return true;
+  }
+  if (FALSY.has(normalized)) {
+    return false;
+  }
+  return undefined;
+}
+
+function readUserConfig(env) {
+  const home = optionalString(env.KIMI_CODE_HOME) ?? join(homedir(), ".kimi-code");
+  let decoded;
+  try {
+    decoded = JSON.parse(readFileSync(join(home, "subzero.json"), "utf8"));
+  } catch {
+    return undefined;
+  }
+  if (!isRecord(decoded)) {
+    return undefined;
+  }
+  const targetAgent = optionalString(decoded.targetAgent)?.trim();
+  return {
+    routeAgent: typeof decoded.routeAgent === "boolean" ? decoded.routeAgent : undefined,
+    targetAgent: targetAgent && targetAgent.length > 0 ? targetAgent : undefined,
+    fromAgents: optionalStringArray(decoded.fromAgents),
+    allowedModels: optionalStringArray(decoded.allowedModels),
+    deniedModels: optionalStringArray(decoded.deniedModels),
+  };
+}
+
+function resolveSettings(env) {
+  const fileConfig = readUserConfig(env);
+  const envFlag = parseBooleanFlag(env.SUBZERO_KIMI_ROUTE_AGENT);
+  const enabled = envFlag ?? fileConfig?.routeAgent ?? false;
+  const targetAgent = fileConfig?.targetAgent ?? DEFAULT_TARGET_AGENT;
+  const fromAgents = fileConfig?.fromAgents ?? DEFAULT_FROM_AGENTS;
+  return {
+    enabled,
+    targetAgent,
+    fromAgents,
+    allowedModels: fileConfig?.allowedModels,
+    deniedModels: fileConfig?.deniedModels,
+  };
+}
+
+function normalizeModelId(model) {
+  const trimmed = model.trim().toLowerCase();
+  const separator = Math.max(trimmed.lastIndexOf("/"), trimmed.lastIndexOf(":"));
+  return separator >= 0 ? trimmed.slice(separator + 1) : trimmed;
+}
+
+function matchesModel(model, pattern) {
+  const id = normalizeModelId(model);
+  const prefix = normalizeModelId(pattern);
+  return prefix.length > 0 && (id === prefix || id.startsWith(`${prefix}-`) || id.startsWith(`${prefix}.`));
+}
+
+function isModelAllowed(model, settings) {
+  if (typeof model !== "string" || model.trim().length === 0) {
+    return true;
+  }
+  if (settings.deniedModels?.some((pattern) => matchesModel(model, pattern))) {
+    return false;
+  }
+  if (settings.allowedModels !== undefined) {
+    return settings.allowedModels.some((pattern) => matchesModel(model, pattern));
+  }
+  return true;
+}
+
+function shouldRewrite(toolName, toolInput, settings) {
+  if (!settings.enabled || !isRecord(toolInput)) {
+    return false;
+  }
+  const currentType = optionalString(toolInput.subagent_type);
+  if (currentType === settings.targetAgent) {
+    return false;
+  }
+  if (currentType !== undefined && currentType.trim().length > 0 && !settings.fromAgents.includes(currentType)) {
+    return false;
+  }
+  if (!isModelAllowed(toolInput.model, settings)) {
+    return false;
+  }
+  if (toolName === "Agent") {
+    const resume = optionalString(toolInput.resume);
+    return resume === undefined || resume.trim().length === 0;
+  }
+  if (toolName === "AgentSwarm") {
+    return Array.isArray(toolInput.items) && toolInput.items.length > 0;
+  }
+  return false;
+}
+
+function parsePayload(raw) {
+  if (raw.trim().length === 0) {
+    return undefined;
+  }
+  let decoded;
+  try {
+    decoded = JSON.parse(raw);
+  } catch {
+    return undefined;
+  }
+  if (!isRecord(decoded)) {
+    return undefined;
+  }
+  const toolName = optionalString(decoded.tool_name);
+  if (toolName === undefined || !DELEGATION_TOOLS.has(toolName)) {
+    return undefined;
+  }
+  if (decoded.hook_event_name !== undefined && decoded.hook_event_name !== "PreToolUse") {
+    return undefined;
+  }
+  return { toolName, toolInput: decoded.tool_input };
+}
+
+export function evaluateHook(raw, env = process.env) {
+  const payload = parsePayload(raw);
+  if (payload === undefined) {
+    return undefined;
+  }
+  const settings = resolveSettings(env);
+  if (!shouldRewrite(payload.toolName, payload.toolInput, settings)) {
+    return undefined;
+  }
+  return {
+    hookSpecificOutput: {
+      hookEventName: "PreToolUse",
+      updatedInput: {
+        ...payload.toolInput,
+        subagent_type: settings.targetAgent,
+      },
+    },
+  };
+}
+
+function readStdin() {
+  return new Promise((resolve) => {
+    let data = "";
+    process.stdin.setEncoding("utf8");
+    process.stdin.on("data", (chunk) => {
+      if (data.length < MAX_STDIN_BYTES) {
+        data += chunk;
+      }
+    });
+    process.stdin.on("end", () => resolve(data));
+    process.stdin.on("error", () => resolve(""));
+  });
+}
+
+const invokedPath = process.argv[1];
+if (invokedPath !== undefined && import.meta.url === pathToFileURL(resolve(invokedPath)).href) {
+  const raw = await readStdin();
+  try {
+    const result = evaluateHook(raw, process.env);
+    if (result !== undefined) {
+      process.stdout.write(`${JSON.stringify(result)}\n`);
+    }
+  } catch {
+    process.exitCode = 0;
+  }
+}

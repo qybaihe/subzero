@@ -25,15 +25,23 @@ function isInsideOrEqual(candidate: string, root: string): boolean {
 
 function isSystemRootDir(dir: string): boolean {
   const canonical = canonicalOrUndefined(dir) ?? dir;
-  const systemDirs = [parse(canonical).root, canonicalOrUndefined(tmpdir()), canonicalOrUndefined(homedir())];
-  return systemDirs.some((systemDir) => systemDir !== undefined && canonical === systemDir);
+  const home = canonicalOrUndefined(homedir());
+  const systemDirs = [parse(canonical).root, canonicalOrUndefined(tmpdir()), home];
+  if (systemDirs.some((systemDir) => systemDir !== undefined && canonical === systemDir)) {
+    return true;
+  }
+  return home !== undefined && isInsideOrEqual(home, canonical);
 }
 
 function isCodexPluginDir(dir: string, env: NodeJS.ProcessEnv): boolean {
   const canonical = canonicalOrUndefined(dir) ?? dir;
   const codexHome =
     canonicalOrUndefined(env.CODEX_HOME) ?? canonicalOrUndefined(join(homedir(), ".codex"));
-  return codexHome !== undefined && isInsideOrEqual(canonical, join(codexHome, "plugins"));
+  if (codexHome === undefined) {
+    return false;
+  }
+  const pluginsRoot = canonicalOrUndefined(join(codexHome, "plugins")) ?? join(codexHome, "plugins");
+  return isInsideOrEqual(canonical, pluginsRoot);
 }
 
 export function isUnsafeDefaultWorkdir(dir: string, env: NodeJS.ProcessEnv = process.env): boolean {

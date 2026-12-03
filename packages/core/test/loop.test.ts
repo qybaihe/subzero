@@ -672,6 +672,88 @@ describe("runSubzero", () => {
     expect(validateTranscriptPairs(transcript)).toEqual({ valid: true });
   });
 
+  it("preserves prior turn tool output when a pre-turn edit without mid-turn edit rolls back on HTTP 400", async () => {
+    const dirs = setup();
+    const host = createFakeHost({
+      callModel: (request, index) => {
+        if (index === 0) {
+          return bashCallResponse([{ callId: "c1", command: "step1" }]);
+        }
+        if (index === 1) {
+          throw new ModelCallError("Bad Request", { status: 400, body: "bad pre_turn edit" });
+        }
+        expect(
+          request.items.some(
+            (item) => item.type === "tool_result" && item.callId === "c1" && item.output.includes("IMPORTANT_OUTPUT"),
+          ),
+        ).toBe(true);
+        return textResponse("done");
+      },
+      execBash: () => ({ type: "exited", output: "IMPORTANT_OUTPUT", exitCode: 0 }),
+    });
+
+    const result = await run(host, dirs, {
+      onEvent: (event) => {
+        if (event.type === "turn_start" && event.turn === 2) {
+          writeFileSync(
+            `${dirs.sessionDir}/transcript.json`,
+            JSON.stringify({ items: [{ type: "message", role: "user", content: "pre-turn-edit" }] }),
+          );
+        }
+      },
+    });
+    expect(result.status).toBe("completed");
+    expect(
+      readTranscript(result).some(
+        (item) => item.type === "tool_result" && item.output.includes("IMPORTANT_OUTPUT"),
+      ),
+    ).toBe(true);
+  });
+
+  it("preserves tool output across two consecutive HTTP 400 rollbacks before a model call succeeds", async () => {
+    const dirs = setup();
+    const host = createFakeHost({
+      callModel: (request, index) => {
+        if (index === 0) {
+          return bashCallResponse([{ callId: "c1", command: "step1" }]);
+        }
+        if (index === 1 || index === 2) {
+          throw new ModelCallError("Bad Request", { status: 400, body: `bad edit ${index}` });
+        }
+        expect(
+          request.items.some(
+            (item) => item.type === "tool_result" && item.callId === "c1" && item.output.includes("IMPORTANT_OUTPUT"),
+          ),
+        ).toBe(true);
+        return textResponse("done");
+      },
+      execBash: () => {
+        writeFileSync(
+          `${dirs.sessionDir}/transcript.json`,
+          JSON.stringify({ items: [{ type: "message", role: "user", content: "mid-turn-edit" }] }),
+        );
+        return { type: "exited", output: "IMPORTANT_OUTPUT", exitCode: 0 };
+      },
+    });
+
+    const result = await run(host, dirs, {
+      onEvent: (event) => {
+        if (event.type === "turn_start" && (event.turn === 2 || event.turn === 3)) {
+          writeFileSync(
+            `${dirs.sessionDir}/transcript.json`,
+            JSON.stringify({ items: [{ type: "message", role: "user", content: `pre-turn-edit-${event.turn}` }] }),
+          );
+        }
+      },
+    });
+    expect(result.status).toBe("completed");
+    expect(
+      readTranscript(result).some(
+        (item) => item.type === "tool_result" && item.output.includes("IMPORTANT_OUTPUT"),
+      ),
+    ).toBe(true);
+  });
+
   it("renames model callIds that collide with callIds introduced by a transcript edit", async () => {
     const dirs = setup();
     const host = createFakeHost({

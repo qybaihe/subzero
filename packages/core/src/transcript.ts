@@ -158,7 +158,7 @@ export class FileTranscriptStore {
   private savedSha256: string | undefined;
   private turnTailStart = 0;
   private unacceptedEdit = false;
-  private pendingEditTail: readonly TranscriptItem[] = [];
+  private rollbackSnapshot: TranscriptItem[] | undefined;
 
   constructor(sessionDir: string) {
     this.sessionDir = sessionDir;
@@ -181,7 +181,7 @@ export class FileTranscriptStore {
   markAccepted(items: readonly TranscriptItem[]): void {
     writeFileAtomic(this.lastGoodPath, serializeTranscript(items));
     this.unacceptedEdit = false;
-    this.pendingEditTail = [];
+    this.rollbackSnapshot = undefined;
   }
 
   loadLastGood(): TranscriptItem[] | undefined {
@@ -205,15 +205,14 @@ export class FileTranscriptStore {
   }
 
   restoreLastGood(note?: string): TranscriptItem[] | undefined {
-    const good = this.loadLastGood();
-    if (good === undefined) {
+    const base = this.rollbackSnapshot ?? this.loadLastGood();
+    if (base === undefined) {
       return undefined;
     }
-    const base = [...good, ...this.pendingEditTail];
     const restored: TranscriptItem[] =
-      note === undefined ? base : [...base, { type: "message", role: "user", content: note }];
+      note === undefined ? [...base] : [...base, { type: "message", role: "user", content: note }];
     this.unacceptedEdit = false;
-    this.pendingEditTail = [];
+    this.rollbackSnapshot = undefined;
     this.save(restored);
     return restored;
   }
@@ -260,8 +259,8 @@ export class FileTranscriptStore {
 
     const beforeItems = currentItems.length;
     this.turnTailStart = editedItems.length;
-    if (tail.length > 0 || !this.unacceptedEdit) {
-      this.pendingEditTail = tail;
+    if (!this.unacceptedEdit) {
+      this.rollbackSnapshot = [...currentItems];
     }
     this.unacceptedEdit = true;
     return {

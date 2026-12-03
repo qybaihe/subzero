@@ -1,5 +1,6 @@
 import { mkdirSync, realpathSync, symlinkSync } from "node:fs";
-import { join, parse } from "node:path";
+import { homedir } from "node:os";
+import { dirname, join, parse } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { parseWorkdir } from "../src/config.js";
 import { isUnsafeDefaultWorkdir, resolveDelegateWorkdir } from "../src/workdir.js";
@@ -134,5 +135,39 @@ describe("Codex delegate workdir resolution", () => {
         env: { CODEX_HOME: codexHome },
       }),
     ).toBe(realpathSync(wpProject));
+  });
+
+  it.skipIf(process.platform === "win32")(
+    "detects Codex plugin cache when CODEX_HOME/plugins is a symlink",
+    () => {
+      const root = setup();
+      const codexHome = join(root, "codex-home");
+      const externalStore = join(root, "external-store");
+      mkdirSync(join(externalStore, "cache", "mkt", "subzero", "0.1.0"), { recursive: true });
+      mkdirSync(codexHome, { recursive: true });
+      symlinkSync(externalStore, join(codexHome, "plugins"));
+      const serverCwd = parseWorkdir(join(codexHome, "plugins", "cache", "mkt", "subzero", "0.1.0"));
+
+      expect(isUnsafeDefaultWorkdir(serverCwd, { CODEX_HOME: codexHome })).toBe(true);
+      expect(() => resolveDelegateWorkdir({ serverCwd, env: { CODEX_HOME: codexHome } })).toThrow(/workdir/i);
+    },
+  );
+
+  it("rejects HOME and its parent directory when launched from the Codex plugin cache", () => {
+    const root = setup();
+    const codexHome = join(root, "codex-home");
+    const pluginCache = join(codexHome, "plugins", "cache", "mkt", "subzero", "0.1.0");
+    mkdirSync(pluginCache, { recursive: true });
+    const parentOfHome = dirname(homedir());
+    const serverCwd = parseWorkdir(pluginCache);
+
+    expect(() =>
+      resolveDelegateWorkdir({ serverCwd, requestedWorkdir: homedir(), env: { CODEX_HOME: codexHome } }),
+    ).toThrow(/Refusing to run/);
+    if (parentOfHome !== parse(homedir()).root) {
+      expect(() =>
+        resolveDelegateWorkdir({ serverCwd, requestedWorkdir: parentOfHome, env: { CODEX_HOME: codexHome } }),
+      ).toThrow(/Refusing to run/);
+    }
   });
 });

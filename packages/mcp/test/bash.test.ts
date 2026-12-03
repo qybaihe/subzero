@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -5,6 +6,11 @@ import { isTimeoutSeconds } from "@subzero/core";
 import type { TimeoutSeconds } from "@subzero/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createExecBash } from "../src/index.js";
+
+const pythonProbe = spawnSync("python3", ["-c", "import os, sys; assert hasattr(os, 'fork'); print(sys.executable)"], {
+  encoding: "utf8",
+});
+const pythonExecutable = pythonProbe.status === 0 ? pythonProbe.stdout.trim() : undefined;
 
 describe("createExecBash", () => {
   const dirs: string[] = [];
@@ -81,25 +87,24 @@ describe("createExecBash", () => {
     const dir = setup();
     const marker = join(dir, "grandchild-ran.txt");
     const exec = createExecBash({ workdir: dir });
+    const grandchildCode = [
+      'const fs = require("node:fs");',
+      "setTimeout(() => {",
+      '  try { process.stdout.write("late-output\\n"); } catch {}',
+      `  fs.writeFileSync(${JSON.stringify(marker)}, "ran");`,
+      "  process.exit(0);",
+      "}, 1500);",
+    ].join("\n");
     const script = [
-      "import os, sys, time",
-      "pid = os.fork()",
-      "if pid == 0:",
-      "    os.setsid()",
-      "    time.sleep(1.5)",
-      "    try:",
-      '        print("late-output", flush=True)',
-      "    except BrokenPipeError:",
-      "        pass",
-      `    open(${JSON.stringify(marker)}, "w").write("ran")`,
-      "    os._exit(0)",
-      'print("parent-ready", flush=True)',
-      "time.sleep(3.5)",
+      'const { spawn } = require("node:child_process");',
+      `spawn(process.execPath, ["-e", ${JSON.stringify(grandchildCode)}], { detached: true, stdio: ["ignore", 1, 2] }).unref();`,
+      'process.stdout.write("parent-ready\\n");',
+      "setTimeout(() => {}, 3500);",
     ].join("\n");
 
     const startedAt = Date.now();
     const result = await exec({
-      command: `python3 -c '${script}'`,
+      command: `${JSON.stringify(process.execPath)} -e "eval(Buffer.from('${Buffer.from(script, "utf8").toString("base64")}','base64').toString('utf8'))"`,
       timeoutS: seconds(1),
       signal: new AbortController().signal,
     });
@@ -118,20 +123,17 @@ describe("createExecBash", () => {
     const dir = setup();
     const exec = createExecBash({ workdir: dir });
     const controller = new AbortController();
+    const grandchildCode = "setTimeout(() => process.exit(0), 2000);";
     const script = [
-      "import os, time",
-      "pid = os.fork()",
-      "if pid == 0:",
-      "    os.setsid()",
-      "    time.sleep(2)",
-      "    os._exit(0)",
-      "time.sleep(5)",
+      'const { spawn } = require("node:child_process");',
+      `spawn(process.execPath, ["-e", ${JSON.stringify(grandchildCode)}], { detached: true, stdio: ["ignore", 1, 2] }).unref();`,
+      "setTimeout(() => {}, 5000);",
     ].join("\n");
     setTimeout(() => controller.abort(), 150);
 
     const startedAt = Date.now();
     const result = await exec({
-      command: `python3 -c '${script}'`,
+      command: `${JSON.stringify(process.execPath)} -e "eval(Buffer.from('${Buffer.from(script, "utf8").toString("base64")}','base64').toString('utf8'))"`,
       timeoutS: seconds(30),
       signal: controller.signal,
     });
@@ -224,7 +226,7 @@ describe("createExecBash", () => {
     expect(result.output).toContain("bash output capped at 1000 chars");
   });
 
-  it.skipIf(process.platform === "win32")(
+  it.skipIf(pythonExecutable === undefined)(
     "does not crash the host when a session-changing child makes group kill return EPERM",
     async () => {
       const dir = setup();
@@ -240,7 +242,7 @@ describe("createExecBash", () => {
         "time.sleep(30)",
       ].join("\n");
       const result = await exec({
-        command: `python3 -c '${script}' & wait`,
+        command: `${JSON.stringify(pythonExecutable ?? "python3")} -c '${script}' & wait`,
         timeoutS: seconds(1),
         signal: new AbortController().signal,
       });

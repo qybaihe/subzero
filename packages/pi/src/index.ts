@@ -7,6 +7,7 @@ import {
   executeSubagent,
   type SubagentToolDetails,
 } from "./runner.js";
+import { createSubagentRenderCall, renderSubagentResult } from "./render.js";
 import {
   DEFAULT_TOOL_NAME,
   SubagentParamsError,
@@ -95,6 +96,8 @@ export function createSubzeroExtension(options: SubzeroPiOptions = {}): (pi: Ext
           `When calling ${chosen}, write complete instructions in prompt because the subagent has no interactive user and cannot ask follow-up questions.`,
         ],
         parameters: SubagentToolParameters,
+        renderCall: createSubagentRenderCall(chosen),
+        renderResult: renderSubagentResult,
         async execute(toolCallId, params, signal, onUpdate, toolCtx) {
           let request;
           try {
@@ -176,6 +179,7 @@ export default function subzeroPi(pi: ExtensionAPI): void {
 
 export * from "./bash.js";
 export * from "./model.js";
+export * from "./render.js";
 export * from "./runner.js";
 export * from "./schema.js";
 export * from "./transcript-map.js";

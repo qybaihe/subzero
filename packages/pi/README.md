@@ -6,15 +6,70 @@ Each child runs a minimal loop with one tool, `bash(command, timeout_s, descript
 
 ## Install
 
-Build the package, then load it in Pi as a local package or extension.
+Build the workspace dependencies and this package, then install the local directory into Pi (verified against `pi` v1.7.0):
 
 ```bash
 pnpm install
+pnpm -C packages/core build
 pnpm -C packages/pi build
-pi -e ./packages/pi
+pi install /absolute/path/to/subzero/packages/pi
 ```
 
-To install from npm, run `pi install npm:@subzero/pi`. The `pi.extensions` manifest in `package.json` points to `./dist/index.js`.
+`pi install` records the package in `~/.pi/agent/settings.json` and loads `./dist/index.js` via the `pi.extensions` manifest in `package.json`. Local directories are loaded in place rather than copied, so rerun `pnpm -C packages/pi build` after editing the source.
+
+To install from npm instead, run:
+
+```bash
+pi install npm:@subzero/pi
+```
+
+To install only for the current project (`.pi/settings.json`), pass `--local` / `-l`:
+
+```bash
+pi install -l /absolute/path/to/subzero/packages/pi
+```
+
+To try the built extension for a single invocation without changing settings, use `-e`:
+
+```bash
+pi -e /absolute/path/to/subzero/packages/pi/dist/index.js
+```
+
+## TUI rendering
+
+`@subzero/pi` renders native Pi tool cards using `@earendil-works/pi-tui` and Pi's theme tokens (`toolTitle`, `accent`, `muted`, `dim`, `success`, `warning`, `error`).
+
+### Call header
+
+- Single mode shows `subagent <description> [model]` with a dim, single-line preview of the prompt below it.
+- Parallel mode shows `subagent parallel (N tasks)` with up to 3 numbered task previews (`1. <description> [model] <prompt preview>`), followed by `... +K more` when more tasks are queued.
+
+### Collapsed card (default and live progress)
+
+Each child renders one compact status line:
+
+```text
+✓ Write CLI proof · completed · turn 2 · in 2.2k · out 110 · $0.0046
+… Run tests · $ pnpm -C packages/pi test · turn 1 · in 1.4k · out 64 · $0.0012
+✗ Audit core · aborted
+Total: $0.0058 · in 3.6k (cached 500) · out 174 · 3 turns · 2.4s
+(ctrl+o to expand)
+```
+
+- `✓` (success green): `completed`.
+- `…` (warning yellow): `pending` or `running`, with live activity such as `turn N`, the latest bash command (`$ <description>`), `exit <code>`, or context-edit events.
+- `✗` (error red): `error`, `aborted`, `max_turns`, `max_cost`, `refusal`, or `bypassed_policy`.
+- Per-child token and cost stats are parsed from the child's latest `[harness]` meter line.
+- The dim `Total: $X.XXXX · in … (cached …) · out … · N turns · Xs` footer aggregates `details.usage`, and sums live meter lines while children are still running.
+
+### Expanded card
+
+Press `Ctrl+O` (or your configured `app.tools.expand` keybinding) or click the tool card to expand it:
+
+- Single mode shows the child header with model and `[state]`, `─── Task ───` with the full task prompt, `─── Output ───` with the handoff rendered as Markdown (or error status and transcript path in red on failure), and the full `[harness]` meter line.
+- Parallel mode shows an overall progress line (`✓ parallel 2/2 tasks` or `… parallel 1/2 done, 1 running, 0 pending`), then a `─── <glyph> <description> (<model>) [state]` section per child with its full `Task:` prompt, Markdown handoff, and `[harness]` meter line.
+
+When `details` is missing or invalid (for example, older saved sessions), the card falls back to plain text output.
 
 ## Tool parameters
 
@@ -106,8 +161,11 @@ The single-task tool result returns the child's handoff text followed by its fin
 
 ## Development
 
+`pnpm -C packages/pi test` runs unit tests against real `@earendil-works/pi-tui` components and an end-to-end test that spawns the real `pi` CLI (`/opt/homebrew/bin/pi`, or `$SUBZERO_PI_BIN`) against a local mock OpenAI-compatible HTTP server. Set `SUBZERO_PI_BIN=/path/to/pi` to test another Pi installation.
+
 ```bash
 pnpm install
+pnpm -C packages/core build
 pnpm -C packages/pi typecheck
 pnpm -C packages/pi build
 pnpm -C packages/pi test

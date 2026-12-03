@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 440" width="1200" height="440">
+  <defs>
+    <linearGradient id="szHeroGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#67e8f9" />
+      <stop offset="100%" stop-color="#2563eb" />
+    </linearGradient>
+    <marker id="szArrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M1 1L9 5L1 9" fill="none" stroke="#38bdf8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+    </marker>
+    <marker id="szArrowGreen" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M1 1L9 5L1 9" fill="none" stroke="#34d399" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+    </marker>
+  </defs>
+
+  <rect x="1" y="1" width="1198" height="438" rx="16" fill="#070b14" stroke="#1e293b" stroke-width="2" />
+
+  <text x="48" y="52" fill="#f8fafc" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="24" font-weight="700">Keep the human in the main loop. Give the subagent a free hand.</text>
+  <text x="48" y="82" fill="#94a3b8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15">Full interactive tools and approvals for the parent agent. One shell, editable memory, and a meter for unattended subagents.</text>
+
+  <rect x="48" y="116" width="310" height="272" rx="12" fill="#0f172a" stroke="#334155" stroke-width="1.5" />
+  <text x="72" y="150" fill="#e2e8f0" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" font-weight="700">Parent agent (unchanged)</text>
+  <text x="72" y="176" fill="#94a3b8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13">DSH · Pi · Kimi Code · Codex</text>
+
+  <rect x="72" y="198" width="262" height="38" rx="6" fill="#1e293b" />
+  <text x="86" y="222" fill="#cbd5e1" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12">✓ Human approvals &amp; clarifying questions</text>
+  <rect x="72" y="246" width="262" height="38" rx="6" fill="#1e293b" />
+  <text x="86" y="270" fill="#cbd5e1" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12">✓ Full read / edit / search / plan tools</text>
+  <rect x="72" y="294" width="262" height="60" rx="6" fill="#0b2536" stroke="#0284c7" stroke-width="1.2" />
+  <text x="86" y="318" fill="#7dd3fc" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12">❯ Delegate self-contained task</text>
+  <text x="86" y="338" fill="#94a3b8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11">subagent_freehand / delegate / Agent</text>
+
+  <path d="M358 256 H418" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="round" marker-end="url(#szArrow)" />
+  <path d="M418 292 H358" stroke="#34d399" stroke-width="2.2" stroke-linecap="round" marker-end="url(#szArrowGreen)" />
+  <text x="366" y="246" fill="#7dd3fc" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11">task brief</text>
+  <text x="364" y="314" fill="#6ee7b7" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11">handoff</text>
+
+  <rect x="426" y="116" width="726" height="272" rx="12" fill="#071626" stroke="url(#szHeroGrad)" stroke-width="1.8" />
+  <text x="450" y="150" fill="#f0f9ff" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16" font-weight="700">Subzero child loop (@subzero/core)</text>
+  <text x="450" y="176" fill="#94a3b8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13">~200-word prompt · 1 bash tool · no auto-compaction · isolated transcript.json</text>
+
+  <rect x="450" y="198" width="678" height="166" rx="8" fill="#050b14" stroke="#1e3a5f" stroke-width="1.2" />
+  <text x="468" y="224" fill="#e2e8f0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13" font-weight="700">subagent <tspan fill="#7dd3fc" font-weight="400">Write TUI proof</tspan></text>
+  <text x="486" y="248" fill="#64748b" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12">Write tui-proof.txt with content pi-tui-ok using bash, then report its contents.</text>
+  <text x="486" y="276" fill="#34d399" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12">✓ <tspan fill="#cbd5e1">Write TUI proof · completed · turn 2 · in 1.3k · out 65 · $0.0000</tspan></text>
+  <text x="486" y="302" fill="#94a3b8" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5">[harness] turn 2 | context 500 / 200,000 tokens | total in 1,300 (cached 0) out 65 | $0.00</text>
+  <text x="486" y="334" fill="#64748b" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12">Total: $0.0031 · in 1.3k · out 65 · 2 turns · 0.0s</text>
+
+  <text x="48" y="418" fill="#64748b" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12">Captured from a real interactive Pi v1.7.0 PTY session running @subzero/pi. Native sandbox inherited from the host (DSH ctx.shell / Codex Seatbelt).</text>
+</svg>

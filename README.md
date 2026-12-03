@@ -6,7 +6,9 @@
 
 Subzero is an open-source TypeScript plugin suite that upgrades subagent delegation in DeepSeek Harness, Pi, Kimi Code, and OpenAI Codex. Your main agent keeps its full interactive tools and approval flow. Unattended subagents switch to a minimal loop inspired by Microsoft Research's FreeHand paper: a ~200-word prompt, one self-timed `bash` tool, an editable context file, and a per-turn meter.
 
-**4 host harnesses · 1 shared TypeScript core · 256 tests · verified in real CLIs and interactive TUIs.**
+**94.4% pass rate (vs 83.3% native) · 83% fewer input tokens · 58% lower cost on Kimi K3.1 Pro.**
+
+<sub>Measured across 36 real subagent runs (6 tasks × 3 rounds × 2 arms) in DeepSeek Harness. 4 hosts supported · 1 shared TypeScript core · 256 tests.</sub>
 
 [![CI](https://img.shields.io/github/actions/workflow/status/qybaihe/subzero/ci.yml?branch=main&style=for-the-badge&label=CI)](https://github.com/qybaihe/subzero/actions/workflows/ci.yml)
 [![Harnesses](https://img.shields.io/badge/Harnesses-DSH_·_Pi_·_Kimi_·_Codex-0ea5e9?style=for-the-badge)](#host-coverage-matrix)
@@ -164,10 +166,35 @@ Subzero separates published upstream research, live host verification on real bi
 | Evidence tier | What was run | Result | Scope and limit |
 | :--- | :--- | :--- | :--- |
 | **1. Upstream FreeHand paper** ([arXiv:2612.02442](https://arxiv.org/abs/2612.02442)) | Microsoft Research's single-agent FreeHand loop across 5 benchmarks, 3 frontier model families, and 11 settings | Beat each model's first-party harness by **+5.1 pp** at **49% lower cost**. Beat DeepSeek Harness `0.2.2rc2` by **+5.8 pp** mean at **75% lower cost** ($3.23 vs $12.76). Beat Pi on mean score (63.2% vs 59.3%) at **28% lower cost** ($3.23 vs $4.49). | These are the paper's single-agent results, not a metered benchmark of Subzero subagents. On lower-tier models (GPT-6 Sol, Claude Sonnet 5.5, DeepSeek V4.1 Flash), first-party harnesses scored 5.1 to 6.7 pp higher. |
-| **2. Live host CLI and TUI verification** | Real `dsh` `0.2.2-rc.5`, `pi` `1.7.0`, `kimi` `2.8.1`, and `codex` `0.173.0` against local mock LLM endpoints (`scripts/verify-dsh-e2e.mjs`, `scripts/verify-tui-e2e.mjs`, package CLI suites) | End-to-end delegation, single-`bash` child loops, native Pi TUI cards (collapsed and `Ctrl+O` expanded), Kimi `Agent` rerouting to `@subzero/core`, Codex Seatbelt sandboxing, and per-session workdir isolation all passed. | Verifies wiring, UI rendering, sandbox enforcement, timeout/abort cleanup, and transcript rollback. Uses scripted mock responses, not paid production API traffic. |
-| **3. Adversarial red-team and CI** | Multi-round executable `interrogate` reviews plus **256 Vitest tests** and GitHub Actions (`ubuntu-latest`) | Proved and fixed defects in HTTP 400 rollback, duplicate/truncated tool calls, `EPERM` process-group kills, detached stdio hangs, secret env leaks, ANSI/OSC injection, installer races, and concurrent Codex session isolation. Current tree: 0 open verified findings. | CI skips live Codex-binary tests when the `codex` binary is absent. Pi and Kimi interactive TUIs are verified by the local PTY harness. |
+| **2. Metered subagent comparison** ([`bench/`](bench/README.md)) | **36 real `kth/kimi-k3.1-pro` (`high`) subagent runs** in `dsh --profile headless`: 6 coding/research tasks × 3 alternating rounds × 2 arms (`spawn` vs `subzero`), byte-identical prompts, deterministic verifiers | Subzero **17/18 (94.4%) passed vs 15/18 (83.3%) native**, with **83% lower mean input tokens** (21.1k vs 122.6k), **58% lower mean cost** ($0.0400 vs $0.0956), and **51% lower mean wall time** (86.6s vs 175.7s). Subzero used fewer tokens and cost less on all 6 tasks. | Measured on 1 model and 1 host (DSH) with 6 self-contained tasks (18 runs per arm). Input-token range: native 24.7k to 263.5k, Subzero 1.4k to 96.7k. |
+| **3. Live host CLI and TUI verification** | Real `dsh` `0.2.2-rc.5`, `pi` `1.7.0`, `kimi` `2.8.1`, and `codex` `0.173.0` against local mock LLM endpoints (`scripts/verify-dsh-e2e.mjs`, `scripts/verify-tui-e2e.mjs`, package CLI suites) | End-to-end delegation, single-`bash` child loops, native Pi TUI cards (collapsed and `Ctrl+O` expanded), Kimi `Agent` rerouting to `@subzero/core`, Codex Seatbelt sandboxing, and per-session workdir isolation all passed. | Verifies wiring, UI rendering, sandbox enforcement, timeout/abort cleanup, and transcript rollback. Uses scripted mock responses, not paid production API traffic. |
+| **4. Adversarial red-team and CI** | Multi-round executable `interrogate` reviews plus **256 Vitest tests** and GitHub Actions (`ubuntu-latest`) | Proved and fixed defects in HTTP 400 rollback, duplicate/truncated tool calls, `EPERM` process-group kills, detached stdio hangs, secret env leaks, ANSI/OSC injection, installer races, and concurrent Codex session isolation. Current tree: 0 open verified findings. | CI skips live Codex-binary tests when the `codex` binary is absent. Pi and Kimi interactive TUIs are verified by the local PTY harness. |
 
-> **Honest bottom line:** Subzero faithfully implements the FreeHand subagent loop in TypeScript and integrates it natively into four hosts. We have **not yet run a multi-task, metered token-and-cost benchmark comparing Subzero subagents against native subagents** inside each host. Treat the upstream paper numbers as motivation for the design, not as a measured guarantee for your repository.
+### Measured on Kimi K3.1 Pro (native `spawn` vs Subzero)
+
+36 real subagent runs on `kth/kimi-k3.1-pro` (`reasoningEffort: high`) inside DeepSeek Harness `0.2.2-rc.5`. Every run received the exact same `prompt.md` and a fresh copy of the task project. Full raw data and methodology: [`bench/README.md`](bench/README.md) and [`bench/results/kimi-k3.1-pro-summary.md`](bench/results/kimi-k3.1-pro-summary.md).
+
+| Metric (18 runs per arm) | Native `spawn` | Subzero | Change |
+| :--- | ---: | ---: | ---: |
+| **Verifier pass rate** | 15/18 (83.3%) | **17/18 (94.4%)** | +2 passed runs |
+| **Mean total input tokens** (incl. cache) | 122,563 | **21,144** | **-83%** (median -85%) |
+| **Mean output tokens** | 3,677 | **2,333** | **-37%** |
+| **Mean cost per task** (list prices) | $0.0956 | **$0.0400** | **-58%** |
+| **Mean child wall time** | 175.7s | **86.6s** | **-51%** (median 83.4s vs 62.8s) |
+| **Mean child model calls** | 9.3 | **3.6** | **-61%** |
+
+| Task | Native pass | Subzero pass | Native mean in-tok | Subzero mean in-tok | Native mean cost | Subzero mean cost |
+| :--- | :---: | :---: | ---: | ---: | ---: | ---: |
+| `expr-parser` | 3/3 | 3/3 | 98,717 | **19,958** | $0.0705 | **$0.0370** |
+| `csv-normalizer` | 3/3 | 3/3 | 104,732 | **12,116** | $0.0845 | **$0.0365** |
+| `async-worker` | 3/3 | 3/3 | 240,464 | **44,150** | $0.1861 | **$0.0852** |
+| `ledger-report` | 0/3 | **2/3** | 82,845 | **17,486** | $0.0712 | **$0.0348** |
+| `log-triage` | 3/3 | 3/3 | 179,142 | **30,690** | $0.1369 | **$0.0418** |
+| `slow-report` | 3/3 | 3/3 | 29,476 | **2,461** | $0.0245 | **$0.0048** |
+
+**What limits the numbers.** At `reasoningEffort: high`, each Kimi K3.1 Pro turn carries a multi-second reasoning pause. Native `spawn` averaged 9.3 turns per task using fine-grained `read`/`edit`/`bash` calls, re-sending the full system prompt and tool schemas plus accumulated file reads on every turn. Subzero averaged 3.6 turns by batching shell operations and pruning stale outputs. Cost fell 58% while input tokens fell 83% because cached input is billed at $0.20/1M versus $2.00/1M uncached, and output tokens ($10.00/1M) fell 37%. The four `ledger-report` failures occurred when the subagent's summary mentioned proration behavior that its `REPORT.md` file omitted; the frozen verifier was not changed after the run.
+
+> **Honest bottom line:** On Kimi K3.1 Pro inside DeepSeek Harness, Subzero subagents solved more of these 6 tasks while using 83% fewer input tokens and 58% less money. This is still a 6-task, single-model, single-host study. Large monorepos, multi-hour horizons, and parallel fan-out across other hosts remain open for community benchmarks.
 
 ---
 

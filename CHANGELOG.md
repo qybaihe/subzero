@@ -4,9 +4,13 @@ All notable changes to Subzero are documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- `bench/`: controlled, metered comparison suite running native `spawn` versus Subzero subagents inside real `dsh --profile headless` on Kimi K3.1 Pro (6 tasks, 3 alternating rounds, 36 real runs, deterministic verifiers, raw JSONL and Markdown summary).
+
 ### Documentation
 
-- Rewrote the English and Simplified Chinese READMEs with a guided reading path, host coverage matrix, tiered evidence table, architecture diagram, and project artwork.
+- Rewrote the English and Simplified Chinese READMEs with a guided reading path, host coverage matrix, tiered evidence table, architecture diagram, project artwork, and measured Kimi K3.1 Pro benchmark results.
 
 ## [0.1.0] - 2026-12-03
 

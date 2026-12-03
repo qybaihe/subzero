@@ -12,7 +12,9 @@
 
 **为 DeepSeek Harness、Pi、Kimi Code 与 OpenAI Codex 打造的开源极简子代理插件套件。共享自研 TypeScript 核心（`@subzero/core`），把微软研究院 FreeHand 论文的「Shell + 自管记忆 + 计量表」理念带入无人值守的子代理层。**
 
-**4 大编程宿主 · 1 套自研 TS 核心 · 256 项测试 · 真实 CLI 与交互式 TUI 实测通过**
+**Kimi K3.1 Pro 实测：通过率 94.4%（原生 83.3%）· 输入 Token 减少 83% · 成本降低 58%**
+
+<sub>基于 DeepSeek Harness 内 36 次真实子代理运行（6 个任务 × 3 轮 × 2 组）。支持 4 大宿主 · 1 套自研 TypeScript 核心 · 256 项测试。</sub>
 
 [![CI](https://img.shields.io/github/actions/workflow/status/qybaihe/subzero/ci.yml?branch=main&style=for-the-badge&label=CI)](https://github.com/qybaihe/subzero/actions/workflows/ci.yml)
 [![Harnesses](https://img.shields.io/badge/支持宿主-DSH_·_Pi_·_Kimi_·_Codex-0ea5e9?style=for-the-badge)](#宿主支持矩阵)
@@ -161,10 +163,35 @@ Subzero 将上游论文数据、本机真实宿主实测和对抗性自动化测
 | 证据层级 | 执行内容 | 实测/论文结果 | 适用范围与局限 |
 | :--- | :--- | :--- | :--- |
 | **1. 上游 FreeHand 论文** ([arXiv:2612.02442](https://arxiv.org/abs/2612.02442)) | 微软研究院的单代理 FreeHand 循环，横跨 5 大基准、3 个前沿模型家族、11 个设定 | 比各模型第一方 Harness 平均分高 **+5.1 pp**、成本低 **49%**；比 DeepSeek Harness `0.2.2rc2` 平均高 **+5.8 pp**、成本低 **75%**（$3.23 vs $12.76）；比 Pi 均分更高（63.2% vs 59.3%）、成本低 **28%**（$3.23 vs $4.49）。 | 这是论文的**单代理**评测结果，不是 Subzero 子代理的计费对比实测。在 GPT-6 Sol、Claude Sonnet 5.5、DeepSeek V4.1 Flash 等低阶模型上，第一方 Harness 反而高出 5.1 到 6.7 pp。 |
-| **2. 本机真实 CLI 与交互式 TUI 实测** | 真实 `dsh` `0.2.2-rc.5`、`pi` `1.7.0`、`kimi` `2.8.1`、`codex` `0.173.0`，对接本地 Mock 模型端点（`scripts/verify-dsh-e2e.mjs`、`scripts/verify-tui-e2e.mjs` 及各包 CLI 测试套件） | 端到端委派、子代理仅暴露 `bash`、Pi 原生 TUI 卡片（折叠与 `Ctrl+O` 展开）、Kimi `Agent` 无感路由至 `@subzero/core`、Codex Seatbelt 沙箱隔离与多窗口工作区隔离全部通过。 | 验证了宿主接线、TUI 渲染、沙箱强制、超时/中止清理与上下文回滚。使用脚本化 Mock 响应，未消耗生产环境付费 API。 |
-| **3. 多轮对抗性红队与云端 CI** | 多轮可执行 `interrogate` 对抗审查 + **256 项 Vitest 测试** + GitHub Actions（`ubuntu-latest`） | 证实并修复了 HTTP 400 回滚丢输出、重复/截断工具调用、`EPERM` 进程组崩溃、后台 stdio 悬挂、密钥泄漏、ANSI/OSC 注入、安装器竞态及 Codex 多窗口串扰等缺陷。当前主干 0 个未决已证实缺陷。 | CI 在未安装 `codex` 二进制时会跳过真实 Codex 沙箱用例；Pi 与 Kimi 的交互式 TUI 由本地 PTY 脚本验证。 |
+| **2. 真实计费子代理对比实测** ([`bench/`](../../bench/README.md)) | 在 `dsh --profile headless` 中运行 **36 次真实 `kth/kimi-k3.1-pro`（`high`）子代理调用**：6 个编码/调研任务 × 3 轮交错顺序 × 2 组（原生 `spawn` vs `subzero`），逐字相同提示词，确定性脚本判分 | Subzero 通过率 **17/18 (94.4%) vs 原生 15/18 (83.3%)**；平均输入 Token 降低 **83%**（21.1k vs 122.6k）；平均成本降低 **58%**（$0.0400 vs $0.0956）；平均耗时缩短 **51%**（86.6s vs 175.7s）。6 个任务全部实现 Token 与成本双降。 | 当前为单模型（Kimi K3.1 Pro）、单宿主（DSH）、6 个自包含任务的研究（每组 18 次运行）。总输入 Token 波动范围：原生 24.7k 至 263.5k，Subzero 1.4k 至 96.7k。 |
+| **3. 本机真实 CLI 与交互式 TUI 实测** | 真实 `dsh` `0.2.2-rc.5`、`pi` `1.7.0`、`kimi` `2.8.1`、`codex` `0.173.0`，对接本地 Mock 模型端点（`scripts/verify-dsh-e2e.mjs`、`scripts/verify-tui-e2e.mjs` 及各包 CLI 测试套件） | 端到端委派、子代理仅暴露 `bash`、Pi 原生 TUI 卡片（折叠与 `Ctrl+O` 展开）、Kimi `Agent` 无感路由至 `@subzero/core`、Codex Seatbelt 沙箱隔离与多窗口工作区隔离全部通过。 | 验证了宿主接线、TUI 渲染、沙箱强制、超时/中止清理与上下文回滚。使用脚本化 Mock 响应，未消耗生产环境付费 API。 |
+| **4. 多轮对抗性红队与云端 CI** | 多轮可执行 `interrogate` 对抗审查 + **256 项 Vitest 测试** + GitHub Actions（`ubuntu-latest`） | 证实并修复了 HTTP 400 回滚丢输出、重复/截断工具调用、`EPERM` 进程组崩溃、后台 stdio 悬挂、密钥泄漏、ANSI/OSC 注入、安装器竞态及 Codex 多窗口串扰等缺陷。当前主干 0 个未决已证实缺陷。 | CI 在未安装 `codex` 二进制时会跳过真实 Codex 沙箱用例；Pi 与 Kimi 的交互式 TUI 由本地 PTY 脚本验证。 |
 
-> **诚实结论：** Subzero 用纯 TypeScript 忠实实现了 FreeHand 子代理循环，并原生接入四个宿主。我们**尚未在四个宿主内部运行大规模、真实计费的「Subzero 子代理 vs 原生子代理」多任务 Token/成本对比基准**。请把上游论文数字视为该设计的理论依据，而不是对你具体仓库收益的承诺。
+### Kimi K3.1 Pro 实测明细（原生 `spawn` vs Subzero）
+
+在 DeepSeek Harness `0.2.2-rc.5` 中使用 `kth/kimi-k3.1-pro`（`reasoningEffort: high`）完成 36 次真实子代理运行。每次运行接收完全相同的 `prompt.md` 和全新的项目副本。完整原始数据与实验方法见 [`bench/README.md`](../../bench/README.md) 和 [`bench/results/kimi-k3.1-pro-summary.md`](../../bench/results/kimi-k3.1-pro-summary.md)。
+
+| 指标（每组 18 次运行） | 原生 `spawn` | Subzero | 变化 |
+| :--- | ---: | ---: | ---: |
+| **判分通过率** | 15/18 (83.3%) | **17/18 (94.4%)** | 多通过 2 次 |
+| **平均总输入 Token**（含缓存） | 122,563 | **21,144** | **-83%**（中位数 -85%） |
+| **平均输出 Token** | 3,677 | **2,333** | **-37%** |
+| **平均单任务成本**（按刊例价） | $0.0956 | **$0.0400** | **-58%** |
+| **平均子代理耗时** | 175.7s | **86.6s** | **-51%**（中位数 83.4s vs 62.8s） |
+| **平均模型调用次数** | 9.3 | **3.6** | **-61%** |
+
+| 任务 | 原生通过率 | Subzero 通过率 | 原生平均输入 Token | Subzero 平均输入 Token | 原生平均成本 | Subzero 平均成本 |
+| :--- | :---: | :---: | ---: | ---: | ---: | ---: |
+| `expr-parser` | 3/3 | 3/3 | 98,717 | **19,958** | $0.0705 | **$0.0370** |
+| `csv-normalizer` | 3/3 | 3/3 | 104,732 | **12,116** | $0.0845 | **$0.0365** |
+| `async-worker` | 3/3 | 3/3 | 240,464 | **44,150** | $0.1861 | **$0.0852** |
+| `ledger-report` | 0/3 | **2/3** | 82,845 | **17,486** | $0.0712 | **$0.0348** |
+| `log-triage` | 3/3 | 3/3 | 179,142 | **30,690** | $0.1369 | **$0.0418** |
+| `slow-report` | 3/3 | 3/3 | 29,476 | **2,461** | $0.0245 | **$0.0048** |
+
+**限制因素与数字解释：** 在 `reasoningEffort: high` 档位下，Kimi K3.1 Pro 每一轮都有明显的推理停顿。原生 `spawn` 平均每任务调用模型 9.3 次（细粒度 `read`/`edit`/`bash` 交替），每轮都要重发完整的系统提示词、工具 Schema 和累计文件内容；Subzero 平均仅 3.6 次，通过合并 shell 操作与修剪过期输出降低了开销。输入 Token 降了 83% 而账单降了 58%，是因为缓存输入按 $0.20/1M 计费（未缓存为 $2.00/1M），而输出 Token（$10.00/1M）降幅为 37%。`ledger-report` 的 4 次失败均因子代理在最终摘要中提到了升级差价折算规则，但 `REPORT.md` 正文遗漏了判分脚本要求的具体表述；正式运行后未修改任何冻结的判分规则。
+
+> **诚实结论：** 在 DeepSeek Harness 的 Kimi K3.1 Pro 上，Subzero 子代理在这 6 个任务上通过率更高，同时节省了 83% 的输入 Token 和 58% 的成本。但这仍是一项单模型、单宿主、6 个任务的实验。大型单仓、多小时长程任务以及跨宿主的并行扇出收益，仍欢迎社区一起复测与补充。
 
 ---
 

@@ -1,0 +1,246 @@
+import { type ChildProcessByStdio, spawn } from "node:child_process";
+import { constants as osConstants } from "node:os";
+import type { Readable, Writable } from "node:stream";
+import { StringDecoder } from "node:string_decoder";
+import type { BashRequest, BashResult, SubzeroHost, TimeoutSeconds } from "@subzero/core";
+import { getShellConfig } from "@earendil-works/pi-coding-agent";
+
+type ShellConfig = ReturnType<typeof getShellConfig>;
+
+const DEFAULT_MAX_OUTPUT_BYTES = 4 * 1024 * 1024;
+const EXIT_STDIO_GRACE_MS = 100;
+const ANSI_PATTERN =
+  /[\u001b\u009b][[\]()#;?]*(?:(?:(?:[a-zA-Z\d]*(?:;[-a-zA-Z\d\/#&.:=?%@~_]+)*)?\u0007)|(?:(?:\d{1,4}(?:[;:]\d{0,4})*)?[\dA-PR-TZcf-nq-uy=><~]))/g;
+const CONTROL_CHARS_PATTERN = /[\x00-\x08\x0B\x0C\x0E-\x1F\uFFF9-\uFFFB]/g;
+
+export interface PiBashExecutorOptions {
+  readonly cwd: string;
+  readonly maxOutputBytes?: number;
+  readonly resolveShell?: () => ShellConfig;
+}
+
+function signalProcess(target: number, signal: NodeJS.Signals): boolean {
+  try {
+    process.kill(target, signal);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function killProcessGroup(pid: number): void {
+  if (process.platform === "win32") {
+    const killer = spawn("taskkill", ["/F", "/T", "/PID", String(pid)], {
+      stdio: "ignore",
+      windowsHide: true,
+    });
+    killer.once("error", () => undefined);
+    return;
+  }
+  if (process.platform === "darwin") {
+    signalProcess(-pid, "SIGSTOP");
+  }
+  if (!signalProcess(-pid, "SIGKILL")) {
+    signalProcess(pid, "SIGKILL");
+  }
+}
+
+function shellInvocation(
+  config: ShellConfig,
+  command: string,
+): { command: string; args: string[]; stdin?: string } {
+  const transport = config.commandTransport ?? "argv";
+  switch (transport) {
+    case "argv":
+      return { command: config.shell, args: [...config.args, command] };
+    case "stdin":
+      return { command: config.shell, args: [...config.args], stdin: command };
+    default: {
+      const _exhaustive: never = transport;
+      return _exhaustive;
+    }
+  }
+}
+
+function spawnShell(
+  invocation: { command: string; args: string[]; stdin?: string },
+  cwd: string,
+): ChildProcessByStdio<Writable | null, Readable, Readable> {
+  if (invocation.stdin === undefined) {
+    return spawn(invocation.command, invocation.args, {
+      cwd,
+      detached: process.platform !== "win32",
+      stdio: ["ignore", "pipe", "pipe"],
+      windowsHide: true,
+    });
+  }
+  const child = spawn(invocation.command, invocation.args, {
+    cwd,
+    detached: process.platform !== "win32",
+    stdio: ["pipe", "pipe", "pipe"],
+    windowsHide: true,
+  });
+  child.stdin.on("error", () => undefined);
+  child.stdin.end(invocation.stdin);
+  return child;
+}
+
+function sanitizeOutput(raw: string): string {
+  return raw.replace(ANSI_PATTERN, "").replace(/\r/g, "").replace(CONTROL_CHARS_PATTERN, "");
+}
+
+export function createPiBashExecutor(options: PiBashExecutorOptions): SubzeroHost["execBash"] {
+  const maxOutputBytes = options.maxOutputBytes ?? DEFAULT_MAX_OUTPUT_BYTES;
+  const resolveShell = options.resolveShell ?? (() => getShellConfig());
+
+  return async ({ command, timeoutS, signal }: BashRequest): Promise<BashResult> => {
+    if (signal.aborted) {
+      return { type: "aborted", output: "" };
+    }
+
+    let shellConfig: ShellConfig;
+    try {
+      shellConfig = resolveShell();
+    } catch (error) {
+      return {
+        type: "exited",
+        output: error instanceof Error ? error.message : String(error),
+        exitCode: 1,
+      };
+    }
+
+    const child = spawnShell(shellInvocation(shellConfig, command), options.cwd);
+
+    const decoder = new StringDecoder("utf8");
+    const chunks: string[] = [];
+    let capturedBytes = 0;
+    let truncated = false;
+    let killReason: "timeout" | "abort" | undefined;
+    let exited = false;
+    let exitCode: number | null = null;
+    let exitSignal: NodeJS.Signals | null = null;
+    let postExitTimer: NodeJS.Timeout | undefined;
+    let armPostExitTimer: () => void = () => undefined;
+    let stdoutEnded = false;
+    let stderrEnded = false;
+
+    const append = (data: Buffer): void => {
+      if (!truncated) {
+        const remaining = maxOutputBytes - capturedBytes;
+        if (data.length <= remaining) {
+          chunks.push(decoder.write(data));
+          capturedBytes += data.length;
+        } else {
+          if (remaining > 0) {
+            chunks.push(decoder.write(data.subarray(0, remaining)));
+          }
+          truncated = true;
+        }
+      }
+      if (exited) {
+        armPostExitTimer();
+      }
+    };
+
+    const onStdoutEnd = (): void => {
+      stdoutEnded = true;
+    };
+    const onStderrEnd = (): void => {
+      stderrEnded = true;
+    };
+
+    child.stdout.on("data", append);
+    child.stderr.on("data", append);
+    child.stdout.once("end", onStdoutEnd);
+    child.stderr.once("end", onStderrEnd);
+
+    const kill = (reason: "timeout" | "abort"): void => {
+      if (killReason !== undefined || exited) {
+        return;
+      }
+      killReason = reason;
+      if (child.pid !== undefined) {
+        killProcessGroup(child.pid);
+      }
+    };
+
+    const timeoutId = setTimeout(() => kill("timeout"), timeoutS * 1_000);
+    const onAbort = (): void => kill("abort");
+    signal.addEventListener("abort", onAbort, { once: true });
+
+    const code = await new Promise<number | null>((resolve) => {
+      let settled = false;
+
+      const finalize = (result: number | null): void => {
+        if (settled) {
+          return;
+        }
+        settled = true;
+        if (postExitTimer !== undefined) {
+          clearTimeout(postExitTimer);
+        }
+        child.stdout.removeListener("data", append);
+        child.stderr.removeListener("data", append);
+        child.stdout.destroy();
+        child.stderr.destroy();
+        resolve(result);
+      };
+
+      const arm = (): void => {
+        if (postExitTimer !== undefined) {
+          clearTimeout(postExitTimer);
+        }
+        postExitTimer = setTimeout(() => finalize(exitCode), EXIT_STDIO_GRACE_MS);
+      };
+
+      armPostExitTimer = arm;
+
+      const maybeFinalize = (): void => {
+        if (exited && stdoutEnded && stderrEnded) {
+          finalize(exitCode);
+        }
+      };
+
+      child.once("error", (error: Error) => {
+        if (!exited) {
+          chunks.push(error.message);
+        }
+        finalize(1);
+      });
+      child.once("exit", (exitStatus: number | null, signalName: NodeJS.Signals | null) => {
+        exited = true;
+        exitCode = exitStatus;
+        exitSignal = signalName;
+        maybeFinalize();
+        if (!settled) {
+          arm();
+        }
+      });
+      child.once("close", (closeStatus: number | null) => {
+        finalize(closeStatus ?? exitCode);
+      });
+    });
+
+    clearTimeout(timeoutId);
+    signal.removeEventListener("abort", onAbort);
+    child.stdout.off("end", onStdoutEnd);
+    child.stderr.off("end", onStderrEnd);
+
+    if (!truncated) {
+      chunks.push(decoder.end());
+    }
+    const suffix = truncated ? `\n…[output truncated after ${maxOutputBytes} bytes]…` : "";
+    const output = `${sanitizeOutput(chunks.join(""))}${suffix}`;
+
+    if (killReason === "timeout") {
+      return { type: "timed_out", output, timeoutS };
+    }
+    if (killReason === "abort") {
+      return { type: "aborted", output };
+    }
+    const resolvedCode = code ?? (exitSignal !== null ? 128 + (osConstants.signals[exitSignal] ?? 0) : 1);
+    return { type: "exited", output, exitCode: resolvedCode };
+  };
+}
+
+export type { TimeoutSeconds };

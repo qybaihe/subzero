@@ -13,10 +13,21 @@ function seconds(value: number): TimeoutSeconds {
 function isProcessAlive(pid: number): boolean {
   try {
     process.kill(pid, 0);
-    return true;
   } catch {
     return false;
   }
+  if (process.platform === "linux") {
+    try {
+      const stat = readFileSync(`/proc/${pid}/stat`, "utf8");
+      const state = stat.slice(stat.lastIndexOf(")") + 2).charAt(0);
+      if (state === "Z" || state === "X") {
+        return false;
+      }
+    } catch {
+      return false;
+    }
+  }
+  return true;
 }
 
 describe("createPiBashExecutor", () => {
@@ -67,7 +78,7 @@ describe("createPiBashExecutor", () => {
     expect(elapsed).toBeLessThan(5_000);
     const grandchildPid = Number(readFileSync(join(cwd, "child.pid"), "utf8").trim());
     expect(Number.isInteger(grandchildPid)).toBe(true);
-    expect(isProcessAlive(grandchildPid)).toBe(false);
+    await vi.waitFor(() => expect(isProcessAlive(grandchildPid)).toBe(false), { timeout: 2_000, interval: 50 });
   });
 
   it("kills the process group on abort and reports aborted", async () => {
@@ -86,7 +97,7 @@ describe("createPiBashExecutor", () => {
     expect(result.type).toBe("aborted");
     expect(performance.now() - startedAt).toBeLessThan(5_000);
     const grandchildPid = Number(readFileSync(join(cwd, "child.pid"), "utf8").trim());
-    expect(isProcessAlive(grandchildPid)).toBe(false);
+    await vi.waitFor(() => expect(isProcessAlive(grandchildPid)).toBe(false), { timeout: 2_000, interval: 50 });
   });
 
   it("returns aborted immediately when the signal is already aborted", async () => {

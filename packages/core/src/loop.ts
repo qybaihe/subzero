@@ -214,6 +214,11 @@ export async function runSubzero(options: SubzeroRunOptions): Promise<SubzeroRes
     contextEdits += 1;
     contextTokens = afterTokens;
     tokensAtLastEdit = afterTokens;
+    for (const item of check.items) {
+      if (item.type === "tool_call") {
+        usedCallIds.add(item.callId);
+      }
+    }
     emit({
       type: "context_edit",
       when,

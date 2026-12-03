@@ -125,8 +125,12 @@ export function runSandboxedBash(options: {
     let postExitTimer: NodeJS.Timeout | undefined;
     let killTimer: NodeJS.Timeout | undefined;
     let groupPollTimer: NodeJS.Timeout | undefined;
+    let capturing = true;
 
     const append = (chunk: Buffer): void => {
+      if (!capturing) {
+        return;
+      }
       if (outputBytes >= MAX_CAPTURE_BYTES) {
         truncated = true;
         return;
@@ -155,10 +159,14 @@ export function runSandboxedBash(options: {
         clearTimeout(killTimer);
         killTimer = undefined;
       }
+      capturing = false;
+      child.stdout.destroy();
+      child.stderr.destroy();
+      child.unref();
     };
 
     const syncWatchers = (): void => {
-      if (!exited || settled) {
+      if (!exited) {
         return;
       }
       if (!isProcessGroupAlive(childPid)) {
@@ -188,9 +196,12 @@ export function runSandboxedBash(options: {
       }
       if (groupPollTimer === undefined) {
         cleanupWatchers();
+      } else {
+        capturing = false;
+        child.stdout.resume();
+        child.stderr.resume();
+        child.unref();
       }
-      child.stdout.destroy();
-      child.stderr.destroy();
       resolve(result);
     };
 
@@ -224,6 +235,7 @@ export function runSandboxedBash(options: {
       signalProcessGroup(childPid, "SIGTERM", fallback);
       killTimer = setTimeout(() => {
         signalProcessGroup(childPid, "SIGKILL", fallback);
+        cleanupWatchers();
       }, KILL_GRACE_MS);
     };
 

@@ -1,4 +1,4 @@
-import { realpathSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { delimiter, isAbsolute, join, parse, relative, sep } from "node:path";
 import { isTruthyFlag } from "@subzero/core";
@@ -8,14 +8,10 @@ const PLUGIN_CACHE_SEGMENT_PATTERN = /(?:^|\/)plugins\/cache(?:\/|$)/i;
 
 function canonicalOrUndefined(raw: string | undefined): string | undefined {
   const trimmed = raw?.trim();
-  if (trimmed === undefined || trimmed.length === 0) {
+  if (trimmed === undefined || trimmed.length === 0 || !existsSync(trimmed)) {
     return undefined;
   }
-  try {
-    return realpathSync(trimmed);
-  } catch {
-    return undefined;
-  }
+  return realpathSync(trimmed);
 }
 
 function toPosixPath(path: string): string {
@@ -27,18 +23,26 @@ function isInsideOrEqual(candidate: string, root: string): boolean {
   return rel === "" || (rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
 }
 
-export function isUnsafeDefaultWorkdir(dir: string, env: NodeJS.ProcessEnv = process.env): boolean {
+function isSystemRootDir(dir: string): boolean {
   const canonical = canonicalOrUndefined(dir) ?? dir;
-  if (PLUGIN_CACHE_SEGMENT_PATTERN.test(toPosixPath(canonical))) {
-    return true;
-  }
-  const codexHome =
-    canonicalOrUndefined(env.CODEX_HOME) ?? canonicalOrUndefined(join(homedir(), ".codex"));
-  if (codexHome !== undefined && isInsideOrEqual(canonical, join(codexHome, "plugins"))) {
-    return true;
-  }
   const systemDirs = [parse(canonical).root, canonicalOrUndefined(tmpdir()), canonicalOrUndefined(homedir())];
   return systemDirs.some((systemDir) => systemDir !== undefined && canonical === systemDir);
+}
+
+function isCodexPluginDir(dir: string, env: NodeJS.ProcessEnv): boolean {
+  const canonical = canonicalOrUndefined(dir) ?? dir;
+  const codexHome =
+    canonicalOrUndefined(env.CODEX_HOME) ?? canonicalOrUndefined(join(homedir(), ".codex"));
+  return codexHome !== undefined && isInsideOrEqual(canonical, join(codexHome, "plugins"));
+}
+
+export function isUnsafeDefaultWorkdir(dir: string, env: NodeJS.ProcessEnv = process.env): boolean {
+  const canonical = canonicalOrUndefined(dir) ?? dir;
+  return (
+    PLUGIN_CACHE_SEGMENT_PATTERN.test(toPosixPath(canonical)) ||
+    isCodexPluginDir(canonical, env) ||
+    isSystemRootDir(canonical)
+  );
 }
 
 function parseAllowedRoots(env: NodeJS.ProcessEnv): Workdir[] {
@@ -98,7 +102,7 @@ export function resolveDelegateWorkdir(options: {
   } else if (!serverUnsafe) {
     allowedRoots = [serverCwd];
   } else {
-    if (isUnsafeDefaultWorkdir(candidate, env)) {
+    if (isSystemRootDir(candidate) || isCodexPluginDir(candidate, env)) {
       throw new Error(
         `Refusing to run in Codex plugin cache or non-project directory ${candidate}. ` +
           `Pass your workspace's absolute path in the workdir argument, or set SUBZERO_WORKDIR.`,

@@ -138,8 +138,12 @@ export function createPiBashExecutor(options: PiBashExecutorOptions): SubzeroHos
     let stdoutEnded = false;
     let stderrEnded = false;
     let finalized = false;
+    let capturing = true;
 
     const append = (data: Buffer): void => {
+      if (!capturing) {
+        return;
+      }
       if (!truncated) {
         const remaining = maxOutputBytes - capturedBytes;
         if (data.length <= remaining) {
@@ -158,7 +162,7 @@ export function createPiBashExecutor(options: PiBashExecutorOptions): SubzeroHos
     };
 
     const syncWatchers = (): void => {
-      if (!exited || finalized) {
+      if (!exited) {
         return;
       }
       if (!isProcessGroupAlive(childPid)) {
@@ -207,6 +211,7 @@ export function createPiBashExecutor(options: PiBashExecutorOptions): SubzeroHos
       signalProcessGroup(childPid, "SIGTERM");
       killTimer = setTimeout(() => {
         signalProcessGroup(childPid, "SIGKILL");
+        cleanupWatchers();
       }, KILL_GRACE_MS);
     };
 
@@ -229,6 +234,13 @@ export function createPiBashExecutor(options: PiBashExecutorOptions): SubzeroHos
         clearTimeout(killTimer);
         killTimer = undefined;
       }
+      child.stdout.removeListener("data", append);
+      child.stderr.removeListener("data", append);
+      child.stdout.removeListener("end", onStdoutEnd);
+      child.stderr.removeListener("end", onStderrEnd);
+      child.stdout.destroy();
+      child.stderr.destroy();
+      child.unref();
     };
 
     const code = await new Promise<number | null>((resolve) => {
@@ -245,11 +257,12 @@ export function createPiBashExecutor(options: PiBashExecutorOptions): SubzeroHos
         }
         if (groupPollTimer === undefined) {
           cleanupWatchers();
+        } else {
+          capturing = false;
+          child.stdout.resume();
+          child.stderr.resume();
+          child.unref();
         }
-        child.stdout.removeListener("data", append);
-        child.stderr.removeListener("data", append);
-        child.stdout.destroy();
-        child.stderr.destroy();
         resolve(result);
       };
 
@@ -289,9 +302,6 @@ export function createPiBashExecutor(options: PiBashExecutorOptions): SubzeroHos
         finalize(closeStatus ?? exitCode);
       });
     });
-
-    child.stdout.off("end", onStdoutEnd);
-    child.stderr.off("end", onStderrEnd);
 
     if (!truncated) {
       chunks.push(decoder.end());

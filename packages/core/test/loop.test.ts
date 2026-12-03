@@ -626,6 +626,87 @@ describe("runSubzero", () => {
     expect(validateTranscriptPairs(readTranscript(result))).toEqual({ valid: true });
   });
 
+  it("preserves executed tool output across consecutive mid-turn and pre-turn edits on HTTP 400", async () => {
+    const dirs = setup();
+    const events: SubzeroEvent[] = [];
+    const host = createFakeHost({
+      callModel: (request, index) => {
+        if (index === 0) {
+          return bashCallResponse([{ callId: "c1", command: "step1" }]);
+        }
+        if (index === 1) {
+          throw new ModelCallError("Bad Request", { status: 400, body: "bad pre_turn edit" });
+        }
+        expect(
+          request.items.some(
+            (item) => item.type === "tool_result" && item.callId === "c1" && item.output.includes("IMPORTANT_OUTPUT"),
+          ),
+        ).toBe(true);
+        return textResponse("done");
+      },
+      execBash: () => {
+        writeFileSync(
+          `${dirs.sessionDir}/transcript.json`,
+          JSON.stringify({ items: [{ type: "message", role: "user", content: "mid-turn-edit" }] }),
+        );
+        return { type: "exited", output: "IMPORTANT_OUTPUT", exitCode: 0 };
+      },
+    });
+
+    const result = await run(host, dirs, {
+      onEvent: (event) => {
+        events.push(event);
+        if (event.type === "turn_start" && event.turn === 2) {
+          writeFileSync(
+            `${dirs.sessionDir}/transcript.json`,
+            JSON.stringify({ items: [{ type: "message", role: "user", content: "pre-turn-edit" }] }),
+          );
+        }
+      },
+    });
+    expect(result.status).toBe("completed");
+    const transcript = readTranscript(result);
+    expect(
+      transcript.some((item) => item.type === "tool_result" && item.output.includes("IMPORTANT_OUTPUT")),
+    ).toBe(true);
+    expect(validateTranscriptPairs(transcript)).toEqual({ valid: true });
+  });
+
+  it("renames model callIds that collide with callIds introduced by a transcript edit", async () => {
+    const dirs = setup();
+    const host = createFakeHost({
+      callModel: (_request, index) => {
+        if (index === 0) {
+          return bashCallResponse([{ callId: "toolu_1", command: "compact" }]);
+        }
+        if (index === 1) {
+          return bashCallResponse([{ callId: "toolu_2", command: "next" }]);
+        }
+        return textResponse("done");
+      },
+      execBash: (request) => {
+        if (request.command === "compact") {
+          writeFileSync(
+            `${dirs.sessionDir}/transcript.json`,
+            JSON.stringify({
+              items: [
+                { type: "message", role: "user", content: "original task" },
+                { type: "tool_call", callId: "toolu_2", name: "bash", arguments: "{}" },
+                { type: "tool_result", callId: "toolu_2", output: "summarized earlier result" },
+              ],
+            }),
+          );
+        }
+        return { type: "exited", output: "ok", exitCode: 0 };
+      },
+    });
+
+    const result = await run(host, dirs);
+    expect(result.status).toBe("completed");
+    const transcript = readTranscript(result);
+    expect(validateTranscriptPairs(transcript)).toEqual({ valid: true });
+  });
+
   it("orders assistant text before tool calls within a model turn", async () => {
     const dirs = setup();
     const host = createFakeHost({

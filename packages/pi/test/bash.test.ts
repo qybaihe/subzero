@@ -1,3 +1,4 @@
+import { getEventListeners } from "node:events";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -187,6 +188,29 @@ describe("createPiBashExecutor", () => {
 
       await new Promise((resolve) => setTimeout(resolve, 600));
       expect(readFileSync(marker, "utf8").trim()).toBe("done");
+    },
+  );
+
+  it.skipIf(process.platform === "win32")(
+    "keeps nohup jobs alive and removes abort listeners when a short-lived job holds stdio past exit grace",
+    async () => {
+      const cwd = setup();
+      const marker = join(cwd, "done");
+      const controller = new AbortController();
+      const execBash = createPiBashExecutor({
+        cwd,
+        resolveShell: () => ({ shell: "/bin/bash", args: ["-c"] }),
+      });
+
+      const result = await execBash({
+        command: `nohup bash -c 'sleep 1.3; echo ok > "${marker}"' > /dev/null 2>&1 & (sleep 0.3) &`,
+        timeoutS: seconds(1),
+        signal: controller.signal,
+      });
+      expect(result).toEqual({ type: "exited", output: "", exitCode: 0 });
+      await new Promise((resolve) => setTimeout(resolve, 1_600));
+      expect(existsSync(marker)).toBe(true);
+      expect(getEventListeners(controller.signal, "abort")).toHaveLength(0);
     },
   );
 });

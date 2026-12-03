@@ -118,4 +118,21 @@ describe("Codex delegate workdir resolution", () => {
       }),
     ).toBe(realpathSync(outside));
   });
+
+  it("accepts explicit project paths containing plugins/cache when they are outside CODEX_HOME", () => {
+    const root = setup();
+    const codexHome = join(root, "codex-home");
+    const serverCwd = join(codexHome, "plugins", "cache", "mkt", "subzero", "0.1.0");
+    const wpProject = join(root, "wordpress-site", "wp-content", "plugins", "cache", "src");
+    mkdirSync(serverCwd, { recursive: true });
+    mkdirSync(wpProject, { recursive: true });
+
+    expect(
+      resolveDelegateWorkdir({
+        serverCwd: parseWorkdir(serverCwd),
+        requestedWorkdir: wpProject,
+        env: { CODEX_HOME: codexHome },
+      }),
+    ).toBe(realpathSync(wpProject));
+  });
 });

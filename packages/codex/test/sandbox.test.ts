@@ -1,3 +1,4 @@
+import { getEventListeners } from "node:events";
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { DEFAULT_TIMEOUT_S, parseTimeoutSeconds, type TimeoutSeconds } from "@subzero/core";
@@ -121,6 +122,29 @@ env_key = "PROVIDER_LOGIN"
       });
       expect(result.type).toBe("exited");
       expect(readFileSync(outFile, "utf8").trim()).toBe("LOGIN=unset DB=unset");
+    },
+  );
+
+  it.skipIf(process.platform === "win32")(
+    "keeps detached nohup jobs alive past timeoutS and removes abort listeners after stdio EOF",
+    async () => {
+      const cwd = setup();
+      const marker = join(cwd, "done");
+      const controller = new AbortController();
+      const execBash = createCodexSandboxExecutor({
+        workdir: parseWorkdir(cwd),
+        codexBin: process.env.SUBZERO_CODEX_BIN ?? "/tmp/codex-cli-install/node_modules/.bin/codex",
+        env: { PATH: process.env.PATH ?? "/usr/bin:/bin", HOME: cwd, TMPDIR: process.env.TMPDIR ?? "/tmp" },
+      });
+      const result = await execBash({
+        command: `nohup bash -c 'sleep 1.3; echo ok > "${marker}"' > /dev/null 2>&1 & (sleep 0.3) &`,
+        timeoutS: seconds(1),
+        signal: controller.signal,
+      });
+      expect(result).toEqual({ type: "exited", output: "", exitCode: 0 });
+      await new Promise((resolve) => setTimeout(resolve, 1_600));
+      expect(existsSync(marker)).toBe(true);
+      expect(getEventListeners(controller.signal, "abort")).toHaveLength(0);
     },
   );
 });

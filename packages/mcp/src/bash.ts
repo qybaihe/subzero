@@ -51,8 +51,12 @@ function createCappedBuffer(limit: number): CappedBuffer {
   };
 }
 
-function hasErrnoCode(error: unknown, code: string): boolean {
-  return error instanceof Error && "code" in error && error.code === code;
+function signalGroup(pgid: number, signal: NodeJS.Signals): boolean {
+  try {
+    return process.kill(-pgid, signal);
+  } catch {
+    return false;
+  }
 }
 
 export function createExecBash(options: {
@@ -85,21 +89,11 @@ export function createExecBash(options: {
 
       const killGroup = (signal: NodeJS.Signals): void => {
         const pid = child.pid;
-        if (pid === undefined) {
+        if (pid !== undefined && process.platform !== "win32" && signalGroup(pid, signal)) {
           return;
         }
-        if (process.platform === "win32") {
+        if (child.exitCode === null && child.signalCode === null) {
           child.kill(signal);
-          return;
-        }
-        try {
-          process.kill(-pid, signal);
-        } catch (error) {
-          if (hasErrnoCode(error, "ESRCH")) {
-            child.kill(signal);
-            return;
-          }
-          throw error;
         }
       };
 

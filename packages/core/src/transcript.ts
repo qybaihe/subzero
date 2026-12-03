@@ -260,8 +260,10 @@ export class FileTranscriptStore {
 
     const beforeItems = currentItems.length;
     this.turnTailStart = editedItems.length;
+    if (tail.length > 0 || !this.unacceptedEdit) {
+      this.pendingEditTail = tail;
+    }
     this.unacceptedEdit = true;
-    this.pendingEditTail = tail;
     return {
       kind: "edited",
       items: nextItems,

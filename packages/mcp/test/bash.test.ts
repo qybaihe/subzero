@@ -223,4 +223,29 @@ describe("createExecBash", () => {
     expect(result.output.endsWith("END")).toBe(true);
     expect(result.output).toContain("bash output capped at 1000 chars");
   });
+
+  it.skipIf(process.platform === "win32")(
+    "does not crash the host when a session-changing child makes group kill return EPERM",
+    async () => {
+      const dir = setup();
+      const exec = createExecBash({ workdir: dir });
+      const script = [
+        "import os, time",
+        "z = os.fork()",
+        "if z == 0:",
+        "    os._exit(0)",
+        "time.sleep(0.2)",
+        "os.setsid()",
+        'print("ready", flush=True)',
+        "time.sleep(30)",
+      ].join("\n");
+      const result = await exec({
+        command: `python3 -c '${script}' & wait`,
+        timeoutS: seconds(1),
+        signal: new AbortController().signal,
+      });
+      expect(result.type).toBe("timed_out");
+      expect(result.output).toContain("ready");
+    },
+  );
 });

@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DEFAULT_TIMEOUT_S, parseTimeoutSeconds, type TimeoutSeconds } from "@subzero/core";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createPiBashExecutor } from "../src/bash.js";
 
 function seconds(value: number): TimeoutSeconds {

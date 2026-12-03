@@ -8,7 +8,7 @@ import type { MeterSnapshot, SubzeroResult, SubzeroStopReason } from "@subzero/c
 import { DelegateInputSchema, startStdioServer } from "@subzero/mcp";
 import { parseWorkdir, resolveModelConfig } from "./config.js";
 import { createCodexSandboxExecutor, resolveCodexBinary } from "./sandbox.js";
-import { resolveDelegateWorkdir } from "./workdir.js";
+import { collectAncestorPids, resolveDelegateWorkdir } from "./workdir.js";
 
 const DELEGATE_TOOL_DESCRIPTION =
   "Run a FreeHand-style minimal-loop coding subagent in an isolated session with a single bash tool, self-editable transcript, and per-turn meter. " +
@@ -17,7 +17,8 @@ const DELEGATE_TOOL_DESCRIPTION =
 
 const WORKDIR_PARAM_DESCRIPTION =
   "Absolute path to the current user workspace directory. Recommended when known; if omitted, Subzero uses SUBZERO_WORKDIR, " +
-  "then the workspace recorded by the plugin's trusted SessionStart hook, and returns an error if neither is available when launched from the Codex plugin cache.";
+  "then the workspace recorded for this Codex session by the plugin's trusted SessionStart hook, " +
+  "and returns an error if neither is available when launched from the Codex plugin cache.";
 
 const CodexDelegateInputSchema = DelegateInputSchema.extend({
   workdir: z.string().min(1).optional().describe(WORKDIR_PARAM_DESCRIPTION),
@@ -103,6 +104,7 @@ function formatCodexHandoff(
 
 async function main(): Promise<void> {
   const serverCwd = parseWorkdir(process.cwd());
+  const ancestorPids = collectAncestorPids();
   const configuredWorkdir = process.env.SUBZERO_WORKDIR?.trim();
   const defaultCwd =
     configuredWorkdir !== undefined && configuredWorkdir.length > 0
@@ -113,7 +115,7 @@ async function main(): Promise<void> {
     resolveModel: (modelOverride) => resolveModelConfig({ modelOverride }).mcp,
     createExecBash: (workdir) =>
       createCodexSandboxExecutor({
-        workdir: resolveDelegateWorkdir({ requestedWorkdir: workdir, serverCwd }),
+        workdir: resolveDelegateWorkdir({ requestedWorkdir: workdir, serverCwd, ancestorPids }),
         codexBin: resolveCodexBinary(),
       }),
     sessionDirFor: () => join(tmpdir(), "subzero-codex", randomUUID()),

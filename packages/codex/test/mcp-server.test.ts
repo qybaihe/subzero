@@ -14,6 +14,8 @@ import {
   openAiBashReply,
   openAiTextReply,
   removeTempDir,
+  packageRoot,
+  serverEntryPath,
   startMockHttpServer,
 } from "./helpers.js";
 
@@ -161,6 +163,125 @@ describe("Subzero MCP stdio server", () => {
   });
 
   describeWithCodex("with real codex sandbox", () => {
+    it("isolates concurrent plugin MCP servers spawned by distinct Codex parent processes under one CODEX_HOME", async () => {
+      const root = makeTempDir("subzero-codex-concurrent-");
+      tempDirs.push(root);
+      const codexHome = join(root, "codex-home");
+      const pluginCache = join(codexHome, "plugins", "cache", "mkt", "subzero", "0.1.0");
+      const repoA = join(root, "repo-a");
+      const repoB = join(root, "repo-b");
+      mkdirSync(pluginCache, { recursive: true });
+      mkdirSync(repoA);
+      mkdirSync(repoB);
+      writeFileSync(join(repoA, "which-repo.txt"), "repo-a\n");
+      writeFileSync(join(repoB, "which-repo.txt"), "repo-b\n");
+
+      const hostScript = [
+        'const [entry, hook, sessionId, projectDir] = process.argv.slice(1);',
+        'const { spawnSync, spawn } = require("node:child_process");',
+        'const hookRun = spawnSync(process.execPath, [hook], {',
+        '  input: JSON.stringify({ session_id: sessionId, cwd: projectDir }),',
+        '  env: process.env,',
+        '  encoding: "utf8",',
+        '});',
+        'if (hookRun.status !== 0) {',
+        '  process.stderr.write(hookRun.stderr || "hook failed");',
+        '  process.exit(1);',
+        '}',
+        'const server = spawn(process.execPath, [entry], {',
+        '  cwd: process.cwd(),',
+        '  env: process.env,',
+        '  stdio: ["pipe", "pipe", "inherit"],',
+        '});',
+        'process.stdin.pipe(server.stdin);',
+        'server.stdout.pipe(process.stdout);',
+        'server.on("exit", (code) => process.exit(code ?? 0));',
+      ].join("\n");
+      const hookPath = join(packageRoot, "hooks", "session-start.mjs");
+
+      const spawnSessionClient = (sessionId: string, repo: string): McpStdioClient => {
+        const client = new McpStdioClient({
+          cwd: pluginCache,
+          args: ["-e", hostScript, serverEntryPath, hookPath, sessionId, repo],
+          env: {
+            PATH: process.env.PATH ?? "/usr/bin:/bin",
+            HOME: root,
+            TMPDIR: process.env.TMPDIR ?? "/tmp",
+            CODEX_HOME: codexHome,
+            SUBZERO_CODEX_BIN: codexBin ?? "",
+            SUBZERO_MODEL: "gpt-5.1",
+            OPENAI_API_KEY: "sk-test",
+            OPENAI_BASE_URL: `${mock.baseUrl}/v1`,
+          },
+        });
+        clients.push(client);
+        return client;
+      };
+
+      const mock = await startMockHttpServer((req, index) => {
+        const input = z.array(z.unknown()).parse(req.body.input ?? []);
+        const hasToolOutput = input.some(
+          (item) => typeof item === "object" && item !== null && "type" in item && item.type === "function_call_output",
+        );
+        return hasToolOutput
+          ? openAiTextReply("Probe complete.")
+          : openAiBashReply(`probe_${index}`, "pwd && cat which-repo.txt");
+      });
+
+      try {
+        const clientA = spawnSessionClient("session-A", repoA);
+        const clientB = spawnSessionClient("session-B", repoB);
+        await Promise.all([clientA.initialize(), clientB.initialize()]);
+
+        const [implicitA, implicitB, explicitA, crossA] = await Promise.all([
+          clientA.request("tools/call", {
+            name: "delegate",
+            arguments: { task: "Probe A without workdir.", max_turns: 2 },
+          }),
+          clientB.request("tools/call", {
+            name: "delegate",
+            arguments: { task: "Probe B without workdir.", max_turns: 2 },
+          }),
+          clientA.request("tools/call", {
+            name: "delegate",
+            arguments: { task: "Probe A with explicit workdir.", workdir: repoA, max_turns: 2 },
+          }),
+          clientA.request("tools/call", {
+            name: "delegate",
+            arguments: { task: "Cross into B.", workdir: repoB, max_turns: 2 },
+          }),
+        ]);
+
+        expect(implicitA.isError).toBeUndefined();
+        expect(implicitB.isError).toBeUndefined();
+        expect(explicitA.isError).toBeUndefined();
+        expect(crossA.isError).toBe(true);
+        expect(extractRpcText(crossA)).toContain("outside the allowed workspace");
+
+        const transcriptWorkdirs = await Promise.all(
+          [implicitA, implicitB, explicitA].map(async (result) => {
+            const text = extractRpcText(result);
+            const match = /transcript: (.+\/transcript\.json)/.exec(text);
+            const transcript = parseTranscriptJson(
+              readFileSync(match?.[1] ?? "", "utf8"),
+            );
+            return transcript
+              .filter((item) => item.type === "tool_result")
+              .map((item) => item.output)
+              .join("\n");
+          }),
+        );
+        expect(transcriptWorkdirs[0]).toContain("repo-a");
+        expect(transcriptWorkdirs[0]).not.toContain("repo-b");
+        expect(transcriptWorkdirs[1]).toContain("repo-b");
+        expect(transcriptWorkdirs[1]).not.toContain("repo-a");
+        expect(transcriptWorkdirs[2]).toContain("repo-a");
+        expect(mock.requests).toHaveLength(6);
+      } finally {
+        await mock.close();
+      }
+    }, 30_000);
+
     it("routes wire_api=chat providers to chat/completions, scrubs secrets, and enforces max_cost_usd via SUBZERO_PRICE_*", async () => {
       expect(codexBin).toBeDefined();
       const root = makeTempDir("subzero-codex-chat-");

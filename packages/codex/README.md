@@ -47,12 +47,12 @@ Codex exposes the MCP tool as `mcp__subzero__delegate` and the bundled skill as 
 
 ## Workspace root and sandbox boundaries
 
-Codex starts legacy `.codex-plugin` MCP servers with `cwd` inside `$CODEX_HOME/plugins/cache/...`, never in your repository. To avoid passing `workdir` on every call, the plugin registers a `SessionStart` hook (`hooks/session-start.mjs`) that runs in your project directory and atomically writes `{ session_id, cwd, updated_at }` to `$CODEX_HOME/subzero/active-workdir.json` (directory `0700`, file `0600`). The hook never blocks session startup on error.
+Codex starts legacy `.codex-plugin` MCP servers with `cwd` inside `$CODEX_HOME/plugins/cache/...`, never in your repository. To avoid passing `workdir` on every call, the plugin registers a `SessionStart` hook (`hooks/session-start.mjs`) that runs as a child of the session's Codex process and atomically writes `{ session_id, cwd, codex_pid, updated_at }` to `$CODEX_HOME/subzero/sessions/<session_id>.json` (directories `0700`, files `0600`). The hook never blocks session startup on error.
 
 When `workdir` is omitted and the MCP server launched from a plugin cache or system directory, `delegate` resolves the workspace in this order:
 
 1. `SUBZERO_WORKDIR`, if set.
-2. The `cwd` recorded in `$CODEX_HOME/subzero/active-workdir.json`, provided it still exists, is a directory, and is not a system root or Codex plugin cache directory.
+2. The `cwd` recorded in `$CODEX_HOME/subzero/sessions/<session_id>.json` whose `codex_pid` matches this MCP server's Codex parent (walking the POSIX ancestor PID chain via `ps`; freshest `updated_at` wins when a Codex process has multiple session records), provided the directory still exists and is not a system root or Codex plugin cache directory. Concurrent Codex sessions sharing one `CODEX_HOME` never read each other's workspace records.
 3. Otherwise the call returns a tool error telling you to pass `workdir`, trust the `SessionStart` hook, or set `SUBZERO_WORKDIR`. Subzero never falls back to running bash in the plugin cache.
 
 ### Hook trust in Codex 0.173.0
@@ -85,4 +85,4 @@ pnpm -C packages/codex build
 pnpm -C packages/codex test
 ```
 
-The test suite validates the plugin manifests, unit-tests the `SessionStart` hook and workdir fallback, and, when Codex is installed, installs the plugin into an isolated `CODEX_HOME` and runs real `codex exec` sessions against a local mock Responses endpoint to verify that `delegate` without `workdir` executes `codex sandbox` bash in the user's project directory.
+The test suite validates the plugin manifests, unit-tests the `SessionStart` hook and per-session workdir resolution (including concurrent sessions with distinct `codex_pid`s), and, when Codex is installed, installs the plugin into an isolated `CODEX_HOME` and runs real `codex exec` sessions (single and concurrent) against a local mock Responses endpoint to verify the hook/MCP parent-PID relationship and that `delegate` without `workdir` executes `codex sandbox` bash in that session's project directory.

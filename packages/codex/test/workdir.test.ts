@@ -1,9 +1,15 @@
+import { execFileSync } from "node:child_process";
 import { mkdirSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, parse } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { parseWorkdir } from "../src/config.js";
-import { isUnsafeDefaultWorkdir, resolveDelegateWorkdir } from "../src/workdir.js";
+import {
+  collectAncestorPids,
+  isUnsafeDefaultWorkdir,
+  resolveDelegateWorkdir,
+  resolveSessionWorkdir,
+} from "../src/workdir.js";
 import { makeTempDir, removeTempDir } from "./helpers.js";
 
 describe("Codex delegate workdir resolution", () => {
@@ -199,11 +205,16 @@ describe("Codex delegate workdir resolution", () => {
     mkdirSync(pluginCache, { recursive: true });
     mkdirSync(subdir, { recursive: true });
     mkdirSync(sibling);
-    const stateDir = join(codexHome, "subzero");
-    mkdirSync(stateDir, { recursive: true });
+    const sessionsDir = join(codexHome, "subzero", "sessions");
+    mkdirSync(sessionsDir, { recursive: true });
     writeFileSync(
-      join(stateDir, "active-workdir.json"),
-      JSON.stringify({ session_id: "sess-1", cwd: project, updated_at: new Date().toISOString() }),
+      join(sessionsDir, "sess-1.json"),
+      JSON.stringify({
+        session_id: "sess-1",
+        cwd: project,
+        codex_pid: process.ppid,
+        updated_at: new Date().toISOString(),
+      }),
     );
     const serverCwd = parseWorkdir(pluginCache);
     const env = { CODEX_HOME: codexHome };
@@ -243,11 +254,16 @@ describe("Codex delegate workdir resolution", () => {
     mkdirSync(recorded);
     mkdirSync(pinned);
     mkdirSync(direct);
-    const stateDir = join(codexHome, "subzero");
-    mkdirSync(stateDir, { recursive: true });
+    const sessionsDir = join(codexHome, "subzero", "sessions");
+    mkdirSync(sessionsDir, { recursive: true });
     writeFileSync(
-      join(stateDir, "active-workdir.json"),
-      JSON.stringify({ session_id: "sess-2", cwd: recorded, updated_at: new Date().toISOString() }),
+      join(sessionsDir, "sess-2.json"),
+      JSON.stringify({
+        session_id: "sess-2",
+        cwd: recorded,
+        codex_pid: process.ppid,
+        updated_at: new Date().toISOString(),
+      }),
     );
 
     expect(
@@ -267,12 +283,14 @@ describe("Codex delegate workdir resolution", () => {
     const pluginCache = join(codexHome, "plugins", "cache", "mkt", "subzero", "0.1.0");
     const regularFile = join(root, "not-a-dir.txt");
     const stateDir = join(codexHome, "subzero");
-    const statePath = join(stateDir, "active-workdir.json");
+    const sessionsDir = join(stateDir, "sessions");
+    const statePath = join(sessionsDir, "x.json");
     mkdirSync(pluginCache, { recursive: true });
-    mkdirSync(stateDir, { recursive: true });
+    mkdirSync(sessionsDir, { recursive: true });
     writeFileSync(regularFile, "file");
     const serverCwd = parseWorkdir(pluginCache);
     const env = { CODEX_HOME: codexHome };
+    const codexPid = process.ppid;
 
     const expectRejected = (): void => {
       expect(() => resolveDelegateWorkdir({ serverCwd, env })).toThrow(/SessionStart/);
@@ -284,19 +302,25 @@ describe("Codex delegate workdir resolution", () => {
     const invalidPayloads = [
       "{not json",
       JSON.stringify(null),
-      JSON.stringify({ session_id: "x", updated_at: "now" }),
-      JSON.stringify({ session_id: "x", cwd: 123, updated_at: "now" }),
-      JSON.stringify({ session_id: "x", cwd: "relative/dir", updated_at: "now" }),
-      JSON.stringify({ session_id: "x", cwd: join(root, "deleted"), updated_at: "now" }),
-      JSON.stringify({ session_id: "x", cwd: regularFile, updated_at: "now" }),
-      JSON.stringify({ session_id: "x", cwd: parse(root).root, updated_at: "now" }),
-      JSON.stringify({ session_id: "x", cwd: homedir(), updated_at: "now" }),
-      JSON.stringify({ session_id: "x", cwd: pluginCache, updated_at: "now" }),
+      JSON.stringify({ session_id: "x", cwd: root, updated_at: "now" }),
+      JSON.stringify({ session_id: "x", cwd: root, codex_pid: "nope", updated_at: "now" }),
+      JSON.stringify({ session_id: "x", cwd: root, codex_pid: -5, updated_at: "now" }),
+      JSON.stringify({ session_id: "x", cwd: root, codex_pid: 999_999_999, updated_at: "now" }),
+      JSON.stringify({ session_id: "x", codex_pid: codexPid, updated_at: "now" }),
+      JSON.stringify({ session_id: "x", cwd: 123, codex_pid: codexPid, updated_at: "now" }),
+      JSON.stringify({ session_id: "x", cwd: "relative/dir", codex_pid: codexPid, updated_at: "now" }),
+      JSON.stringify({ session_id: "x", cwd: join(root, "deleted"), codex_pid: codexPid, updated_at: "now" }),
+      JSON.stringify({ session_id: "x", cwd: regularFile, codex_pid: codexPid, updated_at: "now" }),
+      JSON.stringify({ session_id: "x", cwd: parse(root).root, codex_pid: codexPid, updated_at: "now" }),
+      JSON.stringify({ session_id: "x", cwd: homedir(), codex_pid: codexPid, updated_at: "now" }),
+      JSON.stringify({ session_id: "x", cwd: pluginCache, codex_pid: codexPid, updated_at: "now" }),
     ];
     for (const payload of invalidPayloads) {
       writeFileSync(statePath, payload);
       expectRejected();
     }
+    writeFileSync(statePath, "x".repeat(20_000));
+    expectRejected();
 
     if (process.platform !== "win32") {
       removeTempDir(statePath);
@@ -304,13 +328,210 @@ describe("Codex delegate workdir resolution", () => {
       const realStateDir = join(root, "elsewhere");
       mkdirSync(realProject);
       mkdirSync(realStateDir);
-      const realStatePath = join(realStateDir, "active-workdir.json");
+      const realStatePath = join(realStateDir, "x.json");
       writeFileSync(
         realStatePath,
-        JSON.stringify({ session_id: "x", cwd: realProject, updated_at: "now" }),
+        JSON.stringify({ session_id: "x", cwd: realProject, codex_pid: codexPid, updated_at: "now" }),
       );
       symlinkSync(realStatePath, statePath);
       expectRejected();
+
+      removeTempDir(statePath);
+      removeTempDir(sessionsDir);
+      mkdirSync(sessionsDir);
+      const elsewhereSessions = join(root, "elsewhere-sessions");
+      mkdirSync(elsewhereSessions);
+      writeFileSync(
+        join(elsewhereSessions, "x.json"),
+        JSON.stringify({ session_id: "x", cwd: realProject, codex_pid: codexPid, updated_at: "now" }),
+      );
+      removeTempDir(sessionsDir);
+      symlinkSync(elsewhereSessions, sessionsDir);
+      expectRejected();
     }
   });
+
+  it("isolates concurrent sessions A and B under the same CODEX_HOME for implicit and explicit workdir", () => {
+    const root = setup();
+    const codexHome = join(root, "codex-home");
+    const pluginCache = join(codexHome, "plugins", "cache", "mkt", "subzero", "0.1.0");
+    const repoA = join(root, "repo-a");
+    const subdirA = join(repoA, "src");
+    const repoB = join(root, "repo-b");
+    mkdirSync(pluginCache, { recursive: true });
+    mkdirSync(subdirA, { recursive: true });
+    mkdirSync(repoB);
+    const stateDir = join(codexHome, "subzero");
+    const sessionsDir = join(stateDir, "sessions");
+    mkdirSync(sessionsDir, { recursive: true });
+
+    writeFileSync(
+      join(sessionsDir, "session-A.json"),
+      JSON.stringify({
+        session_id: "session-A",
+        cwd: repoA,
+        codex_pid: 4101,
+        updated_at: "2026-01-01T00:00:00.000Z",
+      }),
+    );
+    writeFileSync(
+      join(sessionsDir, "session-B.json"),
+      JSON.stringify({
+        session_id: "session-B",
+        cwd: repoB,
+        codex_pid: 4202,
+        updated_at: "2026-01-02T00:00:00.000Z",
+      }),
+    );
+    writeFileSync(
+      join(stateDir, "active-workdir.json"),
+      JSON.stringify({ session_id: "session-B", cwd: repoB, updated_at: "2026-01-03T00:00:00.000Z" }),
+    );
+
+    const serverCwd = parseWorkdir(pluginCache);
+    const env = { CODEX_HOME: codexHome };
+
+    expect(resolveDelegateWorkdir({ serverCwd, env, ancestorPids: [4101] })).toBe(realpathSync(repoA));
+    expect(
+      resolveDelegateWorkdir({ serverCwd, requestedWorkdir: repoA, env, ancestorPids: [4101] }),
+    ).toBe(realpathSync(repoA));
+    expect(
+      resolveDelegateWorkdir({ serverCwd, requestedWorkdir: subdirA, env, ancestorPids: [4101] }),
+    ).toBe(realpathSync(subdirA));
+    expect(() =>
+      resolveDelegateWorkdir({ serverCwd, requestedWorkdir: repoB, env, ancestorPids: [4101] }),
+    ).toThrow(/outside the allowed workspace/);
+
+    expect(resolveDelegateWorkdir({ serverCwd, env, ancestorPids: [4202] })).toBe(realpathSync(repoB));
+    expect(
+      resolveDelegateWorkdir({ serverCwd, requestedWorkdir: repoB, env, ancestorPids: [4202] }),
+    ).toBe(realpathSync(repoB));
+    expect(() =>
+      resolveDelegateWorkdir({ serverCwd, requestedWorkdir: repoA, env, ancestorPids: [4202] }),
+    ).toThrow(/outside the allowed workspace/);
+  });
+
+  it("matches Codex ancestors beyond the direct parent and picks the freshest record per codex_pid", () => {
+    const root = setup();
+    const codexHome = join(root, "codex-home");
+    const pluginCache = join(codexHome, "plugins", "cache", "mkt", "subzero", "0.1.0");
+    const repoOld = join(root, "repo-old");
+    const repoNew = join(root, "repo-new");
+    const repoOther = join(root, "repo-other");
+    mkdirSync(pluginCache, { recursive: true });
+    mkdirSync(repoOld);
+    mkdirSync(repoNew);
+    mkdirSync(repoOther);
+    const sessionsDir = join(codexHome, "subzero", "sessions");
+    mkdirSync(sessionsDir, { recursive: true });
+
+    writeFileSync(
+      join(sessionsDir, "older.json"),
+      JSON.stringify({
+        session_id: "older",
+        cwd: repoOld,
+        codex_pid: 5001,
+        updated_at: "2026-01-01T00:00:00.000Z",
+      }),
+    );
+    writeFileSync(
+      join(sessionsDir, "fresher.json"),
+      JSON.stringify({
+        session_id: "fresher",
+        cwd: repoNew,
+        codex_pid: 5001,
+        updated_at: "2026-01-02T00:00:00.000Z",
+      }),
+    );
+    writeFileSync(
+      join(sessionsDir, "unrelated.json"),
+      JSON.stringify({
+        session_id: "unrelated",
+        cwd: repoOther,
+        codex_pid: 5002,
+        updated_at: "2026-01-03T00:00:00.000Z",
+      }),
+    );
+
+    const env = { CODEX_HOME: codexHome };
+    expect(resolveSessionWorkdir({ env, ancestorPids: [4999, 5000, 5001] })).toBe(realpathSync(repoNew));
+    expect(
+      resolveDelegateWorkdir({ serverCwd: parseWorkdir(pluginCache), env, ancestorPids: [4999, 5000, 5001] }),
+    ).toBe(realpathSync(repoNew));
+  });
+
+  it("never routes to another session when no record matches this MCP server process tree", () => {
+    const root = setup();
+    const codexHome = join(root, "codex-home");
+    const pluginCache = join(codexHome, "plugins", "cache", "mkt", "subzero", "0.1.0");
+    const repoB = join(root, "repo-b");
+    const pinned = join(root, "pinned");
+    mkdirSync(pluginCache, { recursive: true });
+    mkdirSync(repoB);
+    mkdirSync(pinned);
+    const stateDir = join(codexHome, "subzero");
+    const sessionsDir = join(stateDir, "sessions");
+    mkdirSync(sessionsDir, { recursive: true });
+    writeFileSync(
+      join(sessionsDir, "session-B.json"),
+      JSON.stringify({
+        session_id: "session-B",
+        cwd: repoB,
+        codex_pid: 4202,
+        updated_at: new Date().toISOString(),
+      }),
+    );
+    writeFileSync(
+      join(stateDir, "active-workdir.json"),
+      JSON.stringify({ session_id: "session-B", cwd: repoB, updated_at: new Date().toISOString() }),
+    );
+
+    const serverCwd = parseWorkdir(pluginCache);
+    const env = { CODEX_HOME: codexHome };
+    expect(() => resolveDelegateWorkdir({ serverCwd, env, ancestorPids: [4101] })).toThrow(
+      /Cannot determine project workdir/,
+    );
+    expect(() => resolveDelegateWorkdir({ serverCwd, env, ancestorPids: [] })).toThrow(/workdir/);
+    expect(
+      resolveDelegateWorkdir({
+        serverCwd,
+        env: { ...env, SUBZERO_WORKDIR: pinned },
+        ancestorPids: [4101],
+      }),
+    ).toBe(realpathSync(pinned));
+    expect(() =>
+      resolveDelegateWorkdir({
+        serverCwd,
+        requestedWorkdir: repoB,
+        env: { ...env, SUBZERO_WORKDIR: pinned },
+        ancestorPids: [4101],
+      }),
+    ).toThrow(/outside the allowed workspace/);
+  });
+
+  it.skipIf(process.platform === "win32")(
+    "collects real POSIX ancestor PIDs starting at process.ppid",
+    () => {
+      const expected: number[] = [];
+      let current = process.ppid;
+      for (let depth = 0; depth < 16 && current > 1; depth += 1) {
+        expected.push(current);
+        const raw = execFileSync("ps", ["-o", "ppid=", "-p", String(current)], {
+          encoding: "utf8",
+        }).trim();
+        const next = Number(raw);
+        if (!Number.isInteger(next) || next <= 1) {
+          break;
+        }
+        current = next;
+      }
+
+      const ancestors = collectAncestorPids();
+      expect(ancestors[0]).toBe(process.ppid);
+      for (const pid of expected) {
+        expect(ancestors).toContain(pid);
+      }
+      expect(collectAncestorPids({ ppid: 4321, platform: "win32" })).toEqual([4321]);
+    },
+  );
 });

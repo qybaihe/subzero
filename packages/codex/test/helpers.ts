@@ -62,8 +62,13 @@ export class McpStdioClient {
   private nextId = 1;
   stderr = "";
 
-  constructor(options: { readonly cwd: string; readonly env: NodeJS.ProcessEnv; readonly entry?: string }) {
-    this.child = spawn(process.execPath, [options.entry ?? serverEntryPath], {
+  constructor(options: {
+    readonly cwd: string;
+    readonly env: NodeJS.ProcessEnv;
+    readonly entry?: string;
+    readonly args?: readonly string[];
+  }) {
+    this.child = spawn(process.execPath, options.args ?? [options.entry ?? serverEntryPath], {
       cwd: options.cwd,
       env: options.env,
       stdio: ["pipe", "pipe", "pipe"],
@@ -171,34 +176,44 @@ export interface MockHttpServer {
 }
 
 export async function startMockHttpServer(
-  handler: (request: RecordedHttpRequest, callIndex: number) => MockHttpReply,
+  handler: (request: RecordedHttpRequest, callIndex: number) => MockHttpReply | Promise<MockHttpReply>,
 ): Promise<MockHttpServer> {
   const requests: RecordedHttpRequest[] = [];
   const server = createServer((req: IncomingMessage, res: ServerResponse) => {
     const chunks: Buffer[] = [];
     req.on("data", (chunk: Buffer) => chunks.push(chunk));
     req.on("end", () => {
-      const raw = Buffer.concat(chunks).toString("utf8");
-      const body = z.record(z.string(), z.unknown()).parse(JSON.parse(raw));
-      const record: RecordedHttpRequest = {
-        url: req.url ?? "",
-        headers: req.headers,
-        body,
-      };
-      const callIndex = requests.length;
-      requests.push(record);
-      const reply = handler(record, callIndex);
-      res.statusCode = reply.status ?? 200;
-      if (reply.sseEvents !== undefined) {
-        res.setHeader("content-type", "text/event-stream");
-        for (const event of reply.sseEvents) {
-          res.write(`data: ${JSON.stringify(event)}\n\n`);
+      void (async () => {
+        try {
+          const raw = Buffer.concat(chunks).toString("utf8");
+          const body = z.record(z.string(), z.unknown()).parse(JSON.parse(raw));
+          const record: RecordedHttpRequest = {
+            url: req.url ?? "",
+            headers: req.headers,
+            body,
+          };
+          const callIndex = requests.length;
+          requests.push(record);
+          const reply = await handler(record, callIndex);
+          res.statusCode = reply.status ?? 200;
+          if (reply.sseEvents !== undefined) {
+            res.setHeader("content-type", "text/event-stream");
+            for (const event of reply.sseEvents) {
+              res.write(`data: ${JSON.stringify(event)}\n\n`);
+            }
+            res.end("data: [DONE]\n\n");
+            return;
+          }
+          res.setHeader("content-type", "application/json");
+          res.end(JSON.stringify(reply.body));
+        } catch (error: unknown) {
+          res.statusCode = 500;
+          res.setHeader("content-type", "application/json");
+          res.end(
+            JSON.stringify({ error: error instanceof Error ? error.message : String(error) }),
+          );
         }
-        res.end("data: [DONE]\n\n");
-        return;
-      }
-      res.setHeader("content-type", "application/json");
-      res.end(JSON.stringify(reply.body));
+      })();
     });
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));

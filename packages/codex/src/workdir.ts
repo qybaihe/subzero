@@ -1,4 +1,5 @@
-import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync, statSync, type Stats } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { delimiter, isAbsolute, join, parse, relative, sep } from "node:path";
 import { z } from "zod";
@@ -6,13 +7,77 @@ import { isTruthyFlag } from "@subzero/core";
 import { parseWorkdir, type Workdir } from "./config.js";
 
 const PLUGIN_CACHE_SEGMENT_PATTERN = /(?:^|\/)plugins\/cache(?:\/|$)/i;
-const MAX_ACTIVE_WORKDIR_BYTES = 16_384;
+const MAX_SESSION_RECORD_BYTES = 16_384;
+const MAX_ANCESTOR_DEPTH = 16;
+const PS_TIMEOUT_MS = 2_000;
+const UNREADABLE_FS_CODES = ["ENOENT", "ENOTDIR", "EACCES", "EPERM", "ELOOP"] satisfies readonly string[];
 
-const ActiveWorkdirSchema = z.object({
-  session_id: z.string(),
+const SessionRecordSchema = z.object({
+  session_id: z.string().min(1),
   cwd: z.string().min(1),
+  codex_pid: z.number().int().positive(),
   updated_at: z.string(),
 });
+
+type SessionRecord = z.infer<typeof SessionRecordSchema>;
+
+type JsonParseResult =
+  | { readonly kind: "parsed"; readonly value: unknown }
+  | { readonly kind: "invalid" };
+
+function hasErrnoCode(error: unknown, codes: readonly string[]): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    typeof error.code === "string" &&
+    codes.includes(error.code)
+  );
+}
+
+function lstatIfAccessible(path: string): Stats | undefined {
+  try {
+    return lstatSync(path);
+  } catch (error: unknown) {
+    if (hasErrnoCode(error, UNREADABLE_FS_CODES)) {
+      return undefined;
+    }
+    throw error;
+  }
+}
+
+function readTextIfAccessible(path: string): string | undefined {
+  try {
+    return readFileSync(path, "utf8");
+  } catch (error: unknown) {
+    if (hasErrnoCode(error, UNREADABLE_FS_CODES)) {
+      return undefined;
+    }
+    throw error;
+  }
+}
+
+function isExistingDirectory(path: string): boolean {
+  try {
+    return statSync(path).isDirectory();
+  } catch (error: unknown) {
+    if (hasErrnoCode(error, UNREADABLE_FS_CODES)) {
+      return false;
+    }
+    throw error;
+  }
+}
+
+function parseJson(raw: string): JsonParseResult {
+  try {
+    return { kind: "parsed", value: JSON.parse(raw) };
+  } catch (error: unknown) {
+    if (error instanceof SyntaxError) {
+      return { kind: "invalid" };
+    }
+    throw error;
+  }
+}
 
 function canonicalOrUndefined(raw: string | undefined): string | undefined {
   const trimmed = raw?.trim();
@@ -84,31 +149,132 @@ export function isUnsafeDefaultWorkdir(dir: string, env: NodeJS.ProcessEnv = pro
   );
 }
 
-function readRecordedSessionWorkdir(env: NodeJS.ProcessEnv): Workdir | undefined {
-  const configuredHome = env.CODEX_HOME?.trim();
+function listSessionRecordNames(sessionsDir: string): readonly string[] {
+  const stat = lstatIfAccessible(sessionsDir);
+  if (stat === undefined || !stat.isDirectory()) {
+    return [];
+  }
+  try {
+    return readdirSync(sessionsDir).filter((name) => name.endsWith(".json") && !name.startsWith("."));
+  } catch (error: unknown) {
+    if (hasErrnoCode(error, UNREADABLE_FS_CODES)) {
+      return [];
+    }
+    throw error;
+  }
+}
+
+function readSessionRecord(filePath: string): SessionRecord | undefined {
+  const stat = lstatIfAccessible(filePath);
+  if (stat === undefined || !stat.isFile() || stat.size > MAX_SESSION_RECORD_BYTES) {
+    return undefined;
+  }
+  const raw = readTextIfAccessible(filePath);
+  if (raw === undefined) {
+    return undefined;
+  }
+  const json = parseJson(raw);
+  if (json.kind === "invalid") {
+    return undefined;
+  }
+  const parsed = SessionRecordSchema.safeParse(json.value);
+  return parsed.success ? parsed.data : undefined;
+}
+
+function toSafeSessionWorkdir(rawCwd: string, env: NodeJS.ProcessEnv): Workdir | undefined {
+  if (!isAbsolute(rawCwd) || !isExistingDirectory(rawCwd)) {
+    return undefined;
+  }
+  const candidate = parseWorkdir(rawCwd);
+  if (isSystemRootDir(candidate) || isCodexPluginDir(candidate, env)) {
+    return undefined;
+  }
+  return candidate;
+}
+
+function parseTimestampMs(raw: string): number {
+  const parsed = Date.parse(raw);
+  return Number.isNaN(parsed) ? 0 : parsed;
+}
+
+function queryParentPid(pid: number): number | undefined {
+  const result = spawnSync("ps", ["-o", "ppid=", "-p", String(pid)], {
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "ignore"],
+    timeout: PS_TIMEOUT_MS,
+  });
+  if (result.error !== undefined || result.status !== 0) {
+    return undefined;
+  }
+  const trimmed = result.stdout.trim();
+  if (!/^\d+$/.test(trimmed)) {
+    return undefined;
+  }
+  const parent = Number(trimmed);
+  return Number.isSafeInteger(parent) && parent > 0 ? parent : undefined;
+}
+
+export function collectAncestorPids(
+  options: { readonly ppid?: number; readonly platform?: NodeJS.Platform } = {},
+): readonly number[] {
+  const parent = options.ppid ?? process.ppid;
+  if (!Number.isSafeInteger(parent) || parent <= 1) {
+    return [];
+  }
+  const ancestors: number[] = [parent];
+  if ((options.platform ?? process.platform) === "win32") {
+    return ancestors;
+  }
+  const visited = new Set<number>([process.pid, parent]);
+  let current = parent;
+  for (let depth = 0; depth < MAX_ANCESTOR_DEPTH; depth += 1) {
+    const next = queryParentPid(current);
+    if (next === undefined || next <= 1 || visited.has(next)) {
+      break;
+    }
+    visited.add(next);
+    ancestors.push(next);
+    current = next;
+  }
+  return ancestors;
+}
+
+export function resolveSessionWorkdir(options: {
+  readonly env: NodeJS.ProcessEnv;
+  readonly ancestorPids: readonly number[];
+}): Workdir | undefined {
+  const depthByPid = new Map<number, number>();
+  for (const [depth, pid] of options.ancestorPids.entries()) {
+    if (!depthByPid.has(pid)) {
+      depthByPid.set(pid, depth);
+    }
+  }
+  if (depthByPid.size === 0) {
+    return undefined;
+  }
+  const configuredHome = options.env.CODEX_HOME?.trim();
   const codexHome =
     configuredHome !== undefined && configuredHome.length > 0
       ? configuredHome
       : join(homedir(), ".codex");
-  const statePath = join(codexHome, "subzero", "active-workdir.json");
-  try {
-    const stat = lstatSync(statePath);
-    if (!stat.isFile() || stat.size > MAX_ACTIVE_WORKDIR_BYTES) {
-      return undefined;
+  const sessionsDir = join(codexHome, "subzero", "sessions");
+  const matches: { readonly workdir: Workdir; readonly updatedAtMs: number; readonly depth: number }[] = [];
+  for (const name of listSessionRecordNames(sessionsDir)) {
+    const record = readSessionRecord(join(sessionsDir, name));
+    if (record === undefined) {
+      continue;
     }
-    const json: unknown = JSON.parse(readFileSync(statePath, "utf8"));
-    const parsed = ActiveWorkdirSchema.safeParse(json);
-    if (!parsed.success || !isAbsolute(parsed.data.cwd)) {
-      return undefined;
+    const depth = depthByPid.get(record.codex_pid);
+    if (depth === undefined) {
+      continue;
     }
-    const candidate = parseWorkdir(parsed.data.cwd);
-    if (isSystemRootDir(candidate) || isCodexPluginDir(candidate, env)) {
-      return undefined;
+    const workdir = toSafeSessionWorkdir(record.cwd, options.env);
+    if (workdir !== undefined) {
+      matches.push({ workdir, updatedAtMs: parseTimestampMs(record.updated_at), depth });
     }
-    return candidate;
-  } catch {
-    return undefined;
   }
+  matches.sort((left, right) => right.updatedAtMs - left.updatedAtMs || left.depth - right.depth);
+  return matches[0]?.workdir;
 }
 
 function parseAllowedRoots(env: NodeJS.ProcessEnv): Workdir[] {
@@ -127,6 +293,7 @@ export function resolveDelegateWorkdir(options: {
   readonly requestedWorkdir?: string;
   readonly serverCwd: Workdir;
   readonly env?: NodeJS.ProcessEnv;
+  readonly ancestorPids?: readonly number[];
 }): Workdir {
   const env = options.env ?? process.env;
   const { serverCwd } = options;
@@ -144,7 +311,9 @@ export function resolveDelegateWorkdir(options: {
   const configuredWorkdir =
     envWorkdir !== undefined && envWorkdir.length > 0 ? parseWorkdir(envWorkdir) : undefined;
   const recordedWorkdir =
-    serverUnsafe && configuredWorkdir === undefined ? readRecordedSessionWorkdir(env) : undefined;
+    serverUnsafe && configuredWorkdir === undefined
+      ? resolveSessionWorkdir({ env, ancestorPids: options.ancestorPids ?? collectAncestorPids() })
+      : undefined;
   const fallbackWorkdir = configuredWorkdir ?? recordedWorkdir;
 
   if (isTruthyFlag(env.SUBZERO_CODEX_ALLOW_OUTSIDE_WORKDIR)) {

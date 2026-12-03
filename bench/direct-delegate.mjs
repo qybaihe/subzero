@@ -50,80 +50,78 @@ export function apply(ctx) {
     })();
   });
 
-  ctx.on("agent/created", ({ agent, source }) => {
+  ctx.on("agent/created", async ({ agent, source }) => {
     if (launched || source === "subagent") {
       return;
     }
     launched = true;
-    setImmediate(async () => {
-      try {
-        const prompt = readFileSync(promptFile, "utf8");
-        const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), 900_000);
-        const activation = await ctx.subagents.startActivation({
-          provider,
-          label: "delegated-task",
-          prompt: [{ type: "text", text: prompt }],
-          parent: agent,
-          cwd: workdir,
-          agentOptions: {
-            provider: modelProvider,
+    try {
+      const prompt = readFileSync(promptFile, "utf8");
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 1_200_000);
+      const activation = await ctx.subagents.startActivation({
+        provider,
+        label: "delegated-task",
+        prompt: [{ type: "text", text: prompt }],
+        parent: agent,
+        cwd: workdir,
+        agentOptions: {
+          provider: modelProvider,
+          model,
+          reasoningEffort: effort,
+        },
+        delivery: "caller",
+        signal: controller.signal,
+      });
+      childId = activation.childId;
+      const result = await activation.result;
+      clearTimeout(timeout);
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      const wallMs = performance.now() - startedAt;
+      const totalInputTokens =
+        usage.uncachedInputTokens + usage.cacheReadTokens + usage.cacheWriteTokens;
+      const costUsd =
+        (usage.uncachedInputTokens * KIMI_K31_PRO_PRICES_PER_M.input +
+          usage.cacheReadTokens * KIMI_K31_PRO_PRICES_PER_M.cachedInput +
+          usage.cacheWriteTokens * KIMI_K31_PRO_PRICES_PER_M.cacheWrite +
+          usage.outputTokens * KIMI_K31_PRO_PRICES_PER_M.output) /
+        1_000_000;
+      const summary = (result.output ?? [])
+        .filter((block) => block.type === "text")
+        .map((block) => block.text)
+        .join("\n");
+      writeFileSync(
+        outFile,
+        JSON.stringify(
+          {
+            provider,
             model,
-            reasoningEffort: effort,
-          },
-          delivery: "caller",
-          signal: controller.signal,
-        });
-        childId = activation.childId;
-        const result = await activation.result;
-        clearTimeout(timeout);
-        await new Promise((resolve) => setTimeout(resolve, 400));
-        const wallMs = performance.now() - startedAt;
-        const totalInputTokens =
-          usage.uncachedInputTokens + usage.cacheReadTokens + usage.cacheWriteTokens;
-        const costUsd =
-          (usage.uncachedInputTokens * KIMI_K31_PRO_PRICES_PER_M.input +
-            usage.cacheReadTokens * KIMI_K31_PRO_PRICES_PER_M.cachedInput +
-            usage.cacheWriteTokens * KIMI_K31_PRO_PRICES_PER_M.cacheWrite +
-            usage.outputTokens * KIMI_K31_PRO_PRICES_PER_M.output) /
-          1_000_000;
-        const summary = (result.output ?? [])
-          .filter((block) => block.type === "text")
-          .map((block) => block.text)
-          .join("\n");
-        writeFileSync(
-          outFile,
-          JSON.stringify(
-            {
-              provider,
-              model,
-              effort,
-              childId: activation.childId,
-              stopReason: result.stopReason,
-              diagnostic: result.diagnostic,
-              summary,
-              modelCalls,
-              usage: {
-                ...usage,
-                totalInputTokens,
-                totalTokens: totalInputTokens + usage.outputTokens,
-                costUsd,
-              },
-              wallMs,
+            effort,
+            childId: activation.childId,
+            stopReason: result.stopReason,
+            diagnostic: result.diagnostic,
+            summary,
+            modelCalls,
+            usage: {
+              ...usage,
+              totalInputTokens,
+              totalTokens: totalInputTokens + usage.outputTokens,
+              costUsd,
             },
-            null,
-            2,
-          ),
-        );
-        process.stdout.write("SUBZERO_RUN_COMPLETE\n");
-        process.exit(0);
-      } catch (error) {
-        writeFileSync(
-          outFile,
-          JSON.stringify({ provider, error: String(error?.stack ?? error), wallMs: performance.now() - startedAt }),
-        );
-        process.exit(1);
-      }
-    });
+            wallMs,
+          },
+          null,
+          2,
+        ),
+      );
+      process.stdout.write("SUBZERO_RUN_COMPLETE\n");
+      process.exit(0);
+    } catch (error) {
+      writeFileSync(
+        outFile,
+        JSON.stringify({ provider, error: String(error?.stack ?? error), wallMs: performance.now() - startedAt }),
+      );
+      process.exit(1);
+    }
   });
 }

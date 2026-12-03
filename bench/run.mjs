@@ -65,6 +65,7 @@ function buildPatchFile(patchPath, driverPath, model, effort) {
     "              low: low",
     "              high: high",
     "              max: max",
+    "        streamIdleTimeoutMs: 600000",
     "- id: agent-default-model",
     "  config:",
     "    provider: magpie",

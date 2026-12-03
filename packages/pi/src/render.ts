@@ -3,10 +3,13 @@ import { Container, Markdown, Spacer, Text, type Component } from "@earendil-wor
 import { z } from "zod";
 import {
   SubagentToolDetailsSchema,
+  aggregateLiveUsage,
   fallbackMeterLine,
   isFailedStatus,
+  parseMeterSummary,
   type ChildProgress,
   type ChildProgressState,
+  type MeterSummary,
   type SubagentToolDetails,
 } from "./runner.js";
 import type { SubagentToolParameters } from "./schema.js";
@@ -39,50 +42,14 @@ const RenderCallArgsSchema = z.object({
 
 type RenderCallArgs = z.infer<typeof RenderCallArgsSchema>;
 
-const MeterSummarySchema = z.object({
-  turn: z.number().int().nonnegative(),
-  contextTokens: z.number().int().nonnegative(),
-  inputTokens: z.number().int().nonnegative(),
-  cachedInputTokens: z.number().int().nonnegative(),
-  outputTokens: z.number().int().nonnegative(),
-  costUsd: z.number().nonnegative().optional(),
-  elapsedMinutes: z.number().nonnegative().optional(),
-});
+const TERMINAL_SEQUENCE_PATTERN =
+  /\u001b\][^\u0007\u001b]*(?:\u0007|\u001b\\|$)|\u009d[^\u0007\u009c\u001b]*(?:\u0007|\u009c|\u001b\\|$)|\u001b[P^_X][^\u001b]*(?:\u001b\\|$)|(?:\u001b\[|\u009b)[0-?]*[ -/]*[@-~]|\u001b[ -/]*[@-~]|[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g;
 
-export type MeterSummary = z.infer<typeof MeterSummarySchema>;
+const PARALLEL_HEADER_PATTERN =
+  /^### \[[^\]\n]+\] (?:completed|aborted|max_turns|max_cost|refusal|error|bypassed_policy) \([^\n)]*\)[ \t]*$/gm;
 
-const METER_PATTERN =
-  /^\[harness\] turn (\d+) \| context ([\d,]+)(?: \/ [\d,]+)? tokens \| total in ([\d,]+) \(cached ([\d,]+)\) out ([\d,]+)(?: \| \$([0-9]+(?:\.[0-9]+)?))?(?: \| ([0-9]+(?:\.[0-9]+)?) min elapsed)?/;
-
-function parseGroupedInt(raw: string): number {
-  return Number(raw.replace(/,/g, ""));
-}
-
-export function parseMeterSummary(line: string): MeterSummary | undefined {
-  const match = METER_PATTERN.exec(line.trim());
-  if (match === null) {
-    return undefined;
-  }
-  const [, turn, contextTokens, inputTokens, cachedInputTokens, outputTokens, costUsd, elapsedMinutes] = match;
-  if (
-    turn === undefined ||
-    contextTokens === undefined ||
-    inputTokens === undefined ||
-    cachedInputTokens === undefined ||
-    outputTokens === undefined
-  ) {
-    return undefined;
-  }
-  const parsed = MeterSummarySchema.safeParse({
-    turn: parseGroupedInt(turn),
-    contextTokens: parseGroupedInt(contextTokens),
-    inputTokens: parseGroupedInt(inputTokens),
-    cachedInputTokens: parseGroupedInt(cachedInputTokens),
-    outputTokens: parseGroupedInt(outputTokens),
-    ...(costUsd === undefined ? {} : { costUsd: Number(costUsd) }),
-    ...(elapsedMinutes === undefined ? {} : { elapsedMinutes: Number(elapsedMinutes) }),
-  });
-  return parsed.success ? parsed.data : undefined;
+export function sanitizeTerminalText(raw: string): string {
+  return raw.replace(TERMINAL_SEQUENCE_PATTERN, "");
 }
 
 export function formatCompactTokens(count: number): string {
@@ -99,19 +66,20 @@ export function formatCompactTokens(count: number): string {
 }
 
 function collapseWhitespace(raw: string): string {
-  return raw.replace(/\s+/g, " ").trim();
+  return sanitizeTerminalText(raw).replace(/\s+/g, " ").trim();
 }
 
 function singleLinePreview(raw: string, maxChars: number): string {
   const collapsed = collapseWhitespace(raw);
-  if (collapsed.length <= maxChars) {
+  const points = Array.from(collapsed);
+  if (points.length <= maxChars) {
     return collapsed;
   }
   const limit = Math.max(1, maxChars - 3);
-  const slice = collapsed.slice(0, limit);
-  const lastSpace = slice.lastIndexOf(" ");
-  const stem = lastSpace >= Math.floor(limit / 2) ? slice.slice(0, lastSpace) : slice;
-  return `${stem.trimEnd()}...`;
+  const windowPoints = points.slice(0, limit);
+  const lastSpace = windowPoints.lastIndexOf(" ");
+  const stemPoints = lastSpace >= Math.floor(limit / 2) ? windowPoints.slice(0, lastSpace) : windowPoints;
+  return `${stemPoints.join("").trimEnd()}...`;
 }
 
 function upsertText(context: RenderContext, content: string): Text {
@@ -137,7 +105,8 @@ export function createSubagentRenderCall(toolName: string): SubagentRenderCall {
           (task.name === undefined ? "" : collapseWhitespace(task.name)) ||
           `task ${index + 1}`;
         const promptPreview = task.prompt === undefined ? "" : singleLinePreview(task.prompt, PARALLEL_PROMPT_PREVIEW_CHARS);
-        const modelNote = task.model === undefined ? "" : theme.fg("muted", ` [${task.model}]`);
+        const modelNote =
+          task.model === undefined ? "" : theme.fg("muted", ` [${sanitizeTerminalText(task.model)}]`);
         const previewNote = promptPreview.length > 0 ? theme.fg("dim", ` ${promptPreview}`) : "";
         lines.push(`  ${theme.fg("muted", `${index + 1}.`)} ${theme.fg("accent", label)}${modelNote}${previewNote}`);
       }
@@ -149,7 +118,7 @@ export function createSubagentRenderCall(toolName: string): SubagentRenderCall {
 
     const description =
       args.description === undefined ? "..." : collapseWhitespace(args.description) || "...";
-    const modelNote = args.model === undefined ? "" : theme.fg("muted", ` [${args.model}]`);
+    const modelNote = args.model === undefined ? "" : theme.fg("muted", ` [${sanitizeTerminalText(args.model)}]`);
     const lines = [`${title}${theme.fg("accent", description)}${modelNote}`];
     const promptPreview = args.prompt === undefined ? "" : singleLinePreview(args.prompt, SINGLE_PROMPT_PREVIEW_CHARS);
     if (promptPreview.length > 0) {
@@ -221,42 +190,10 @@ function formatChildActivity(child: ChildProgress, theme: Theme): string {
   return ` ${theme.fg("muted", `· ${activity}`)}`;
 }
 
-function livePartialUsage(children: readonly ChildProgress[]): {
-  inputTokens: number;
-  cachedInputTokens: number;
-  outputTokens: number;
-  costUsd?: number;
-  turns: number;
-} {
-  let inputTokens = 0;
-  let cachedInputTokens = 0;
-  let outputTokens = 0;
-  let costUsd: number | undefined;
-  let turns = 0;
-  for (const child of children) {
-    if (child.meterLine === undefined) {
-      continue;
-    }
-    const meter = parseMeterSummary(child.meterLine);
-    if (meter === undefined) {
-      continue;
-    }
-    inputTokens += meter.inputTokens;
-    cachedInputTokens += meter.cachedInputTokens;
-    outputTokens += meter.outputTokens;
-    turns += meter.turn;
-    if (meter.costUsd !== undefined) {
-      costUsd = (costUsd ?? 0) + meter.costUsd;
-    }
-  }
-  return { inputTokens, cachedInputTokens, outputTokens, ...(costUsd === undefined ? {} : { costUsd }), turns };
-}
-
 export function formatTotalUsageFooter(details: SubagentToolDetails, isPartial: boolean): string | undefined {
-  const source =
-    isPartial && details.usage.turns === 0
-      ? { ...details.usage, ...livePartialUsage(details.children) }
-      : details.usage;
+  const source = isPartial
+    ? aggregateLiveUsage(details.children, details.usage, details.usage.elapsedMs)
+    : details.usage;
   const { inputTokens, cachedInputTokens, outputTokens, costUsd, turns, elapsedMs } = source;
   if (inputTokens === 0 && outputTokens === 0 && turns === 0 && (costUsd === undefined || costUsd === 0)) {
     return undefined;
@@ -276,7 +213,7 @@ export function formatTotalUsageFooter(details: SubagentToolDetails, isPartial: 
 }
 
 function extractText(content: ToolResult["content"]): string {
-  return content.map((part) => (part.type === "text" ? part.text : "")).join("");
+  return sanitizeTerminalText(content.map((part) => (part.type === "text" ? part.text : "")).join(""));
 }
 
 function stripTrailingMeter(raw: string): string {
@@ -296,32 +233,44 @@ export function extractChildHandoff(fullText: string, mode: "single" | "parallel
     const body = stripTrailingMeter(fullText);
     return body.length > 0 ? body : undefined;
   }
-  const rawSections = fullText.split("\n\n---\n\n");
-  const first = rawSections[0];
-  if (first === undefined) {
-    return undefined;
+  const headers = [...fullText.matchAll(PARALLEL_HEADER_PATTERN)];
+  const header = headers[index];
+  if (header === undefined) {
+    if (index !== 0 || headers.length > 0) {
+      return undefined;
+    }
+    const withoutSummary = fullText.replace(/^Parallel: [^\n]*(?:\n+|$)/, "");
+    const body = stripTrailingMeter(withoutSummary);
+    return body.length > 0 ? body : undefined;
   }
-  const sections = [
-    first.startsWith("Parallel: ") ? first.split("\n\n").slice(1).join("\n\n") : first,
-    ...rawSections.slice(1),
-  ];
-  const section = sections[index];
-  if (section === undefined) {
-    return undefined;
-  }
-  const withoutHeader = section.startsWith("### [") ? section.split("\n\n").slice(1).join("\n\n") : section;
-  const body = stripTrailingMeter(withoutHeader);
+  const bodyStart = header.index + header[0].length;
+  const next = headers[index + 1];
+  const bodyEnd = next === undefined ? fullText.length : next.index;
+  const rawSection = fullText.slice(bodyStart, bodyEnd).trim();
+  const section = next === undefined ? rawSection : rawSection.replace(/\n{2,}---$/, "").trimEnd();
+  const body = stripTrailingMeter(section);
   return body.length > 0 ? body : undefined;
 }
 
-function promptForChild(args: RenderCallArgs | undefined, mode: "single" | "parallel", index: number): string | undefined {
+function promptForChild(
+  child: ChildProgress,
+  args: RenderCallArgs | undefined,
+  mode: "single" | "parallel",
+  index: number,
+): string | undefined {
+  const fromChild = child.prompt?.trim();
+  if (fromChild !== undefined && fromChild.length > 0) {
+    return sanitizeTerminalText(fromChild);
+  }
   if (args === undefined) {
     return undefined;
   }
   if (mode === "single") {
-    return args.prompt?.trim() || undefined;
+    const single = args.prompt?.trim();
+    return single === undefined || single.length === 0 ? undefined : sanitizeTerminalText(single);
   }
-  return args.tasks?.[index]?.prompt?.trim() || undefined;
+  const parallel = args.tasks?.[index]?.prompt?.trim();
+  return parallel === undefined || parallel.length === 0 ? undefined : sanitizeTerminalText(parallel);
 }
 
 function parallelSummaryHeader(children: readonly ChildProgress[], theme: Theme): string {
@@ -377,14 +326,16 @@ function renderExpanded(
       container.addChild(new Spacer(1));
     }
     const prefix = details.mode === "parallel" ? `${theme.fg("muted", "─── ")}` : "";
-    const header = `${prefix}${statusGlyph(child.state, theme)} ${theme.fg("toolTitle", theme.bold(child.description))}${theme.fg("muted", ` (${child.model})`)} ${stateBadge(child.state, theme)}`;
+    const description = sanitizeTerminalText(child.description);
+    const model = sanitizeTerminalText(child.model);
+    const header = `${prefix}${statusGlyph(child.state, theme)} ${theme.fg("toolTitle", theme.bold(description))}${theme.fg("muted", ` (${model})`)} ${stateBadge(child.state, theme)}`;
     container.addChild(new Text(header, 0, 0));
 
-    const prompt = promptForChild(args, details.mode, index);
+    const prompt = promptForChild(child, args, details.mode, index);
     if (details.mode === "single") {
       container.addChild(new Spacer(1));
       container.addChild(new Text(theme.fg("muted", "─── Task ───"), 0, 0));
-      container.addChild(new Text(theme.fg("dim", prompt ?? child.description), 0, 0));
+      container.addChild(new Text(theme.fg("dim", prompt ?? description), 0, 0));
       container.addChild(new Spacer(1));
       container.addChild(new Text(theme.fg("muted", isPartial ? "─── Activity ───" : "─── Output ───"), 0, 0));
     } else if (prompt !== undefined) {
@@ -392,11 +343,16 @@ function renderExpanded(
     }
 
     if (isPartial || child.state === "running" || child.state === "pending") {
-      container.addChild(new Text(`${theme.fg("muted", "Activity: ")}${theme.fg("toolOutput", child.activity)}`, 0, 0));
+      container.addChild(
+        new Text(`${theme.fg("muted", "Activity: ")}${theme.fg("toolOutput", sanitizeTerminalText(child.activity))}`, 0, 0),
+      );
     }
 
     if (!isPartial) {
-      const handoff = extractChildHandoff(fullText, details.mode, index);
+      const handoff =
+        child.handoff !== undefined
+          ? sanitizeTerminalText(child.handoff)
+          : extractChildHandoff(fullText, details.mode, index);
       if (handoff !== undefined) {
         if (details.mode === "parallel") {
           container.addChild(new Spacer(1));
@@ -412,8 +368,8 @@ function renderExpanded(
     }
 
     const meterLine =
-      child.meterLine ??
-      (details.mode === "single" && !isPartial ? fallbackMeterLine(child.model, details.usage) : undefined);
+      (child.meterLine === undefined ? undefined : sanitizeTerminalText(child.meterLine)) ??
+      (details.mode === "single" && !isPartial ? fallbackMeterLine(model, details.usage) : undefined);
     if (meterLine !== undefined) {
       container.addChild(new Spacer(1));
       container.addChild(new Text(theme.fg("dim", meterLine), 0, 0));

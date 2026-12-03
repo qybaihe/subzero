@@ -1,4 +1,4 @@
-import { emptyUsage, type SubzeroPolicy, type TokenUsage } from "@subzero/core";
+import { emptyUsage, type ModelPrices, type SubzeroPolicy, type TokenUsage } from "@subzero/core";
 import type { Usage } from "@earendil-works/pi-ai";
 import type { ExtensionAPI, ExtensionContext, ToolDefinition } from "@earendil-works/pi-coding-agent";
 import {
@@ -34,19 +34,45 @@ export interface SubzeroPiOptions {
   readonly maxCostUsd?: number;
 }
 
-function toPiUsage(usage: TokenUsage): Usage {
+export function toPiUsage(usage: TokenUsage, prices?: ModelPrices): Usage {
+  const cacheRead = usage.cachedInputTokens;
+  const cacheWrite = usage.cacheWriteTokens;
+  const output = usage.outputTokens;
+  const input = Math.max(0, usage.inputTokens - cacheRead - cacheWrite);
+  const totalTokens = input + output + cacheRead + cacheWrite;
+  if (prices === undefined) {
+    return {
+      input,
+      cacheRead,
+      cacheWrite,
+      output,
+      totalTokens,
+      cost: {
+        input: 0,
+        output: 0,
+        cacheRead: 0,
+        cacheWrite: 0,
+        total: usage.costUsd ?? 0,
+      },
+    };
+  }
+  const cacheWriteRate = prices.cacheWrite ?? prices.input;
+  const inputCost = (input * prices.input) / 1_000_000;
+  const cacheReadCost = (cacheRead * prices.cachedInput) / 1_000_000;
+  const cacheWriteCost = (cacheWrite * cacheWriteRate) / 1_000_000;
+  const outputCost = (output * prices.output) / 1_000_000;
   return {
-    input: usage.inputTokens,
-    cacheRead: usage.cachedInputTokens,
-    cacheWrite: usage.cacheWriteTokens,
-    output: usage.outputTokens,
-    totalTokens: usage.inputTokens + usage.outputTokens,
+    input,
+    cacheRead,
+    cacheWrite,
+    output,
+    totalTokens,
     cost: {
-      input: 0,
-      output: 0,
-      cacheRead: 0,
-      cacheWrite: 0,
-      total: usage.costUsd ?? 0,
+      input: inputCost,
+      output: outputCost,
+      cacheRead: cacheReadCost,
+      cacheWrite: cacheWriteCost,
+      total: usage.costUsd ?? inputCost + cacheReadCost + cacheWriteCost + outputCost,
     },
   };
 }
@@ -77,7 +103,7 @@ export function createSubzeroExtension(options: SubzeroPiOptions = {}): (pi: Ext
 
     let activeToolName: string | undefined;
     let activeSourcePath: string | undefined;
-    const usageByToolCallId = new Map<string, TokenUsage>();
+    const usageByToolCallId = new Map<string, { usage: TokenUsage; prices?: ModelPrices }>();
 
     const registerTool = (ctx: ExtensionContext): void => {
       const requested = resolveRequestedToolName(pi, options.toolName);
@@ -136,7 +162,10 @@ export function createSubzeroExtension(options: SubzeroPiOptions = {}): (pi: Ext
             },
           });
 
-          usageByToolCallId.set(toolCallId, result.details.usage);
+          usageByToolCallId.set(toolCallId, {
+            usage: result.details.usage,
+            ...(result.prices === undefined ? {} : { prices: result.prices }),
+          });
           return {
             content: [{ type: "text", text: result.text }],
             details: result.details,
@@ -161,13 +190,13 @@ export function createSubzeroExtension(options: SubzeroPiOptions = {}): (pi: Ext
       if (event.toolName !== activeToolName) {
         return undefined;
       }
-      const usage = usageByToolCallId.get(event.toolCallId);
+      const entry = usageByToolCallId.get(event.toolCallId);
       usageByToolCallId.delete(event.toolCallId);
       const parsed = SubagentToolDetailsSchema.safeParse(event.details);
       const isError = parsed.success && parsed.data.isError;
       return {
         ...(isError ? { isError: true } : {}),
-        ...(usage === undefined ? {} : { usage: toPiUsage(usage) }),
+        ...(entry === undefined ? {} : { usage: toPiUsage(entry.usage, entry.prices) }),
       };
     });
   };

@@ -1,10 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import {
+  addUsage,
   emptyUsage,
   formatMeter,
   runSubzero,
   type MeterSnapshot,
+  type ModelPrices,
   type SubzeroEvent,
   type SubzeroHost,
   type SubzeroPolicy,
@@ -43,6 +45,7 @@ export interface ChildRunRecord {
   readonly summary: string;
   readonly usage: ChildUsage;
   readonly meterLine?: string;
+  readonly prices?: ModelPrices;
   readonly transcriptPath: string;
 }
 
@@ -67,6 +70,9 @@ export const ChildProgressSchema = z.object({
   state: ChildProgressStateSchema,
   activity: z.string(),
   meterLine: z.string().optional(),
+  handoff: z.string().optional(),
+  prompt: z.string().optional(),
+  usage: ChildUsageSchema.optional(),
 });
 export type ChildProgress = z.infer<typeof ChildProgressSchema>;
 
@@ -81,6 +87,135 @@ export type SubagentToolDetails = z.infer<typeof SubagentToolDetailsSchema>;
 export interface SubagentRunOutput {
   readonly text: string;
   readonly details: SubagentToolDetails;
+  readonly prices?: ModelPrices;
+}
+
+const MeterSummarySchema = z.object({
+  turn: z.number().int().nonnegative(),
+  contextTokens: z.number().int().nonnegative(),
+  inputTokens: z.number().int().nonnegative(),
+  cachedInputTokens: z.number().int().nonnegative(),
+  outputTokens: z.number().int().nonnegative(),
+  costUsd: z.number().nonnegative().optional(),
+  elapsedMinutes: z.number().nonnegative().optional(),
+});
+
+export type MeterSummary = z.infer<typeof MeterSummarySchema>;
+
+const METER_PATTERN =
+  /^\[harness\] turn (\d+) \| context ([\d,]+)(?: \/ [\d,]+)? tokens \| total in ([\d,]+) \(cached ([\d,]+)\) out ([\d,]+)(?: \| \$([0-9]+(?:\.[0-9]+)?))?(?: \| ([0-9]+(?:\.[0-9]+)?) min elapsed)?/;
+
+function parseGroupedInt(raw: string): number {
+  return Number(raw.replace(/,/g, ""));
+}
+
+export function parseMeterSummary(line: string): MeterSummary | undefined {
+  const match = METER_PATTERN.exec(line.trim());
+  if (match === null) {
+    return undefined;
+  }
+  const [, turn, contextTokens, inputTokens, cachedInputTokens, outputTokens, costUsd, elapsedMinutes] = match;
+  if (
+    turn === undefined ||
+    contextTokens === undefined ||
+    inputTokens === undefined ||
+    cachedInputTokens === undefined ||
+    outputTokens === undefined
+  ) {
+    return undefined;
+  }
+  const parsed = MeterSummarySchema.safeParse({
+    turn: parseGroupedInt(turn),
+    contextTokens: parseGroupedInt(contextTokens),
+    inputTokens: parseGroupedInt(inputTokens),
+    cachedInputTokens: parseGroupedInt(cachedInputTokens),
+    outputTokens: parseGroupedInt(outputTokens),
+    ...(costUsd === undefined ? {} : { costUsd: Number(costUsd) }),
+    ...(elapsedMinutes === undefined ? {} : { elapsedMinutes: Number(elapsedMinutes) }),
+  });
+  return parsed.success ? parsed.data : undefined;
+}
+
+function zeroChildUsage(): ChildUsage {
+  return { ...emptyUsage(), turns: 0, toolCalls: 0, contextEdits: 0, elapsedMs: 0 };
+}
+
+function addChildUsage(total: ChildUsage, delta: ChildUsage): ChildUsage {
+  return {
+    ...addUsage(total, delta),
+    turns: total.turns + delta.turns,
+    toolCalls: total.toolCalls + delta.toolCalls,
+    contextEdits: total.contextEdits + delta.contextEdits,
+    elapsedMs: total.elapsedMs + delta.elapsedMs,
+  };
+}
+
+function childUsageFromMeter(meter: MeterSummary): ChildUsage {
+  return {
+    inputTokens: meter.inputTokens,
+    cachedInputTokens: meter.cachedInputTokens,
+    cacheWriteTokens: 0,
+    outputTokens: meter.outputTokens,
+    ...(meter.costUsd === undefined ? {} : { costUsd: meter.costUsd }),
+    turns: meter.turn,
+    toolCalls: 0,
+    contextEdits: 0,
+    elapsedMs: 0,
+  };
+}
+
+function latestChildUsage(child: ChildProgress): ChildUsage | undefined {
+  if (child.usage !== undefined) {
+    return child.usage;
+  }
+  if (child.meterLine === undefined) {
+    return undefined;
+  }
+  const meter = parseMeterSummary(child.meterLine);
+  return meter === undefined ? undefined : childUsageFromMeter(meter);
+}
+
+function unmeteredFinishedUsage(finished: ChildUsage, known: ChildUsage): ChildUsage {
+  const costUsd = finished.costUsd === undefined ? undefined : Math.max(0, finished.costUsd - (known.costUsd ?? 0));
+  return {
+    inputTokens: Math.max(0, finished.inputTokens - known.inputTokens),
+    cachedInputTokens: Math.max(0, finished.cachedInputTokens - known.cachedInputTokens),
+    cacheWriteTokens: Math.max(0, finished.cacheWriteTokens - known.cacheWriteTokens),
+    outputTokens: Math.max(0, finished.outputTokens - known.outputTokens),
+    ...(costUsd === undefined ? {} : { costUsd }),
+    turns: Math.max(0, finished.turns - known.turns),
+    toolCalls: Math.max(0, finished.toolCalls - known.toolCalls),
+    contextEdits: Math.max(0, finished.contextEdits - known.contextEdits),
+    elapsedMs: 0,
+  };
+}
+
+export function aggregateLiveUsage(
+  children: readonly ChildProgress[],
+  finishedUsage: ChildUsage,
+  elapsedMs: number,
+): ChildUsage {
+  if (children.length === 0) {
+    return { ...finishedUsage, elapsedMs };
+  }
+  let total = zeroChildUsage();
+  let finishedKnown = zeroChildUsage();
+  let hasUnmeteredFinished = false;
+  for (const child of children) {
+    const latest = latestChildUsage(child);
+    if (latest !== undefined) {
+      total = addChildUsage(total, latest);
+      if (child.state !== "pending" && child.state !== "running") {
+        finishedKnown = addChildUsage(finishedKnown, latest);
+      }
+    } else if (child.state !== "pending" && child.state !== "running") {
+      hasUnmeteredFinished = true;
+    }
+  }
+  if (hasUnmeteredFinished) {
+    total = addChildUsage(total, unmeteredFinishedUsage(finishedUsage, finishedKnown));
+  }
+  return { ...total, elapsedMs };
 }
 
 export interface RunChildOptions {
@@ -144,14 +279,17 @@ export function fallbackMeterLine(model: string, usage: ChildUsage): string {
   return `${formatMeter(snapshot)} | model ${model}`;
 }
 
+export function formatChildHandoffBody(record: ChildRunRecord): string {
+  const reason = record.summary.trim().length > 0 ? record.summary.trim() : "(no output)";
+  if (record.status === "completed") {
+    return reason;
+  }
+  return `Status: ${record.status}\n${reason}\nTranscript: ${record.transcriptPath}`;
+}
+
 export function formatChildHandoff(record: ChildRunRecord): string {
   const meter = record.meterLine ?? fallbackMeterLine(record.model, record.usage);
-  if (record.status === "completed") {
-    const body = record.summary.trim().length > 0 ? record.summary.trim() : "(no output)";
-    return `${body}\n\n${meter}`;
-  }
-  const reason = record.summary.trim().length > 0 ? record.summary.trim() : "(no output)";
-  return `Status: ${record.status}\n${reason}\nTranscript: ${record.transcriptPath}\n\n${meter}`;
+  return `${formatChildHandoffBody(record)}\n\n${meter}`;
 }
 
 export function formatSubagentOutput(mode: "single" | "parallel", records: readonly ChildRunRecord[]): string {
@@ -257,15 +395,18 @@ export async function runChild(options: RunChildOptions): Promise<ChildRunRecord
 
   let modelLabel = initialModelLabel(options.registry, options.parentModel, options.task.model);
   let meterLine: string | undefined;
-  const emit = (state: ChildProgressState, activity: string): void => {
+  let prices: ModelPrices | undefined;
+  const emit = (state: ChildProgressState, activity: string, record?: ChildRunRecord): void => {
     options.onProgress?.({
       childId,
       name,
       description: options.task.description,
+      prompt: options.task.prompt,
       model: modelLabel,
       state,
       activity,
       ...(meterLine === undefined ? {} : { meterLine }),
+      ...(record === undefined ? {} : { handoff: formatChildHandoffBody(record), usage: record.usage }),
     });
   };
 
@@ -291,6 +432,12 @@ export async function runChild(options: RunChildOptions): Promise<ChildRunRecord
     const { model, thinking: specThinking } = resolveChildModel(options.registry, options.parentModel, options.task.model);
     const thinking = options.task.thinking ?? specThinking ?? options.defaultThinking;
     modelLabel = `${model.provider}/${model.id}`;
+    prices = {
+      input: model.cost.input,
+      cachedInput: model.cost.cacheRead,
+      cacheWrite: model.cost.cacheWrite,
+      output: model.cost.output,
+    };
     const host: SubzeroHost = {
       route: toModelRoute(model, thinking),
       callModel: createPiModelCaller({
@@ -337,10 +484,27 @@ export async function runChild(options: RunChildOptions): Promise<ChildRunRecord
     summary: result.summary,
     usage: result.usage,
     ...(meterLine === undefined ? {} : { meterLine }),
+    ...(prices === undefined ? {} : { prices }),
     transcriptPath: result.transcriptPath,
   };
-  emit(record.status, record.status);
+  emit(record.status, record.status, record);
   return record;
+}
+
+function uniformPrices(records: readonly ChildRunRecord[]): ModelPrices | undefined {
+  const first = records[0]?.prices;
+  if (first === undefined) {
+    return undefined;
+  }
+  const allMatch = records.every(
+    (record) =>
+      record.prices !== undefined &&
+      record.prices.input === first.input &&
+      record.prices.cachedInput === first.cachedInput &&
+      record.prices.cacheWrite === first.cacheWrite &&
+      record.prices.output === first.output,
+  );
+  return allMatch ? first : undefined;
 }
 
 export interface ExecuteSubagentOptions {
@@ -366,6 +530,7 @@ export async function executeSubagent(options: ExecuteSubagentOptions): Promise<
     childId: "",
     name: task.name ?? task.description,
     description: task.description,
+    prompt: task.prompt,
     model: task.model ?? (options.parentModel ? `${options.parentModel.provider}/${options.parentModel.id}` : "default"),
     state: "pending",
     activity: "queued",
@@ -378,6 +543,7 @@ export async function executeSubagent(options: ExecuteSubagentOptions): Promise<
     }
     const completed = records.filter((record) => record !== undefined);
     const running = progress.filter((child) => child.state === "running").length;
+    const finishedUsage = aggregateUsage(completed, performance.now() - startedAt);
     const text =
       request.mode === "single"
         ? (completed[0] !== undefined ? formatChildHandoff(completed[0]) : `${progress[0]?.activity ?? "running"}...`)
@@ -390,7 +556,7 @@ export async function executeSubagent(options: ExecuteSubagentOptions): Promise<
         mode: request.mode,
         isError: completed.some((record) => record.status !== "completed"),
         children: [...progress],
-        usage: aggregateUsage(completed, performance.now() - startedAt),
+        usage: aggregateLiveUsage(progress, finishedUsage, finishedUsage.elapsedMs),
       },
     });
   };
@@ -416,10 +582,13 @@ export async function executeSubagent(options: ExecuteSubagentOptions): Promise<
       childId: record.childId,
       name: record.name,
       description: record.description,
+      prompt: task.prompt,
       model: record.model,
       state: record.status,
       activity: record.status,
       ...(record.meterLine === undefined ? {} : { meterLine: record.meterLine }),
+      handoff: formatChildHandoffBody(record),
+      usage: record.usage,
     };
     emitUpdate();
     return record;
@@ -436,6 +605,7 @@ export async function executeSubagent(options: ExecuteSubagentOptions): Promise<
     request.mode === "single"
       ? finalRecords[0]?.status !== "completed"
       : finalRecords.some((record) => isFailedStatus(record.status));
+  const prices = uniformPrices(finalRecords);
 
   return {
     text: formatSubagentOutput(request.mode, finalRecords),
@@ -445,5 +615,6 @@ export async function executeSubagent(options: ExecuteSubagentOptions): Promise<
       children: [...progress],
       usage: aggregateUsage(finalRecords, performance.now() - startedAt),
     },
+    ...(prices === undefined ? {} : { prices }),
   };
 }

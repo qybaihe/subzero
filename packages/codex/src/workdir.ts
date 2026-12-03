@@ -1,10 +1,18 @@
-import { existsSync, readdirSync, realpathSync, statSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { delimiter, isAbsolute, join, parse, relative, sep } from "node:path";
+import { z } from "zod";
 import { isTruthyFlag } from "@subzero/core";
 import { parseWorkdir, type Workdir } from "./config.js";
 
 const PLUGIN_CACHE_SEGMENT_PATTERN = /(?:^|\/)plugins\/cache(?:\/|$)/i;
+const MAX_ACTIVE_WORKDIR_BYTES = 16_384;
+
+const ActiveWorkdirSchema = z.object({
+  session_id: z.string(),
+  cwd: z.string().min(1),
+  updated_at: z.string(),
+});
 
 function canonicalOrUndefined(raw: string | undefined): string | undefined {
   const trimmed = raw?.trim();
@@ -76,6 +84,33 @@ export function isUnsafeDefaultWorkdir(dir: string, env: NodeJS.ProcessEnv = pro
   );
 }
 
+function readRecordedSessionWorkdir(env: NodeJS.ProcessEnv): Workdir | undefined {
+  const configuredHome = env.CODEX_HOME?.trim();
+  const codexHome =
+    configuredHome !== undefined && configuredHome.length > 0
+      ? configuredHome
+      : join(homedir(), ".codex");
+  const statePath = join(codexHome, "subzero", "active-workdir.json");
+  try {
+    const stat = lstatSync(statePath);
+    if (!stat.isFile() || stat.size > MAX_ACTIVE_WORKDIR_BYTES) {
+      return undefined;
+    }
+    const json: unknown = JSON.parse(readFileSync(statePath, "utf8"));
+    const parsed = ActiveWorkdirSchema.safeParse(json);
+    if (!parsed.success || !isAbsolute(parsed.data.cwd)) {
+      return undefined;
+    }
+    const candidate = parseWorkdir(parsed.data.cwd);
+    if (isSystemRootDir(candidate) || isCodexPluginDir(candidate, env)) {
+      return undefined;
+    }
+    return candidate;
+  } catch {
+    return undefined;
+  }
+}
+
 function parseAllowedRoots(env: NodeJS.ProcessEnv): Workdir[] {
   const raw = env.SUBZERO_CODEX_ALLOWED_ROOTS?.trim();
   if (raw === undefined || raw.length === 0) {
@@ -104,9 +139,13 @@ export function resolveDelegateWorkdir(options: {
     );
   }
 
+  const serverUnsafe = isUnsafeDefaultWorkdir(serverCwd, env);
   const envWorkdir = env.SUBZERO_WORKDIR?.trim();
-  const fallbackWorkdir =
+  const configuredWorkdir =
     envWorkdir !== undefined && envWorkdir.length > 0 ? parseWorkdir(envWorkdir) : undefined;
+  const recordedWorkdir =
+    serverUnsafe && configuredWorkdir === undefined ? readRecordedSessionWorkdir(env) : undefined;
+  const fallbackWorkdir = configuredWorkdir ?? recordedWorkdir;
 
   if (isTruthyFlag(env.SUBZERO_CODEX_ALLOW_OUTSIDE_WORKDIR)) {
     if (hasRequested) {
@@ -115,15 +154,18 @@ export function resolveDelegateWorkdir(options: {
     return fallbackWorkdir ?? serverCwd;
   }
 
-  const serverUnsafe = isUnsafeDefaultWorkdir(serverCwd, env);
-  if ((!hasRequested || requested === serverCwd) && serverUnsafe && fallbackWorkdir === undefined) {
+  const echoesUnsafeServer =
+    serverUnsafe && hasRequested && (requested === serverCwd || canonicalOrUndefined(requested) === serverCwd);
+  const hasExplicitRequest = hasRequested && !echoesUnsafeServer;
+
+  if (!hasExplicitRequest && serverUnsafe && fallbackWorkdir === undefined) {
     throw new Error(
       `Cannot determine project workdir: the MCP server launched in ${serverCwd}, which is a Codex plugin cache or non-project directory. ` +
-        `Pass your workspace's absolute path in the workdir argument, or set SUBZERO_WORKDIR.`,
+        `Pass your workspace's absolute path in the workdir argument, approve the Subzero SessionStart hook in Codex (/hooks or --dangerously-bypass-hook-trust), or set SUBZERO_WORKDIR.`,
     );
   }
 
-  const candidate = hasRequested ? parseWorkdir(requested) : (fallbackWorkdir ?? serverCwd);
+  const candidate = hasExplicitRequest ? parseWorkdir(requested) : (fallbackWorkdir ?? serverCwd);
   const explicitRoots = parseAllowedRoots(env);
   let allowedRoots: readonly Workdir[];
   if (explicitRoots.length > 0) {

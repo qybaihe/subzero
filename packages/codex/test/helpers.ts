@@ -1,5 +1,6 @@
 import { execFileSync, spawn } from "node:child_process";
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
 import type { IncomingMessage, ServerResponse } from "node:http";
@@ -159,10 +160,9 @@ export interface RecordedHttpRequest {
   readonly body: Record<string, unknown>;
 }
 
-export interface MockHttpReply {
-  readonly status?: number;
-  readonly body: unknown;
-}
+export type MockHttpReply =
+  | { readonly status?: number; readonly body: unknown; readonly sseEvents?: never }
+  | { readonly status?: number; readonly sseEvents: readonly unknown[]; readonly body?: never };
 
 export interface MockHttpServer {
   readonly baseUrl: string;
@@ -189,6 +189,14 @@ export async function startMockHttpServer(
       requests.push(record);
       const reply = handler(record, callIndex);
       res.statusCode = reply.status ?? 200;
+      if (reply.sseEvents !== undefined) {
+        res.setHeader("content-type", "text/event-stream");
+        for (const event of reply.sseEvents) {
+          res.write(`data: ${JSON.stringify(event)}\n\n`);
+        }
+        res.end("data: [DONE]\n\n");
+        return;
+      }
       res.setHeader("content-type", "application/json");
       res.end(JSON.stringify(reply.body));
     });
@@ -207,6 +215,43 @@ export async function startMockHttpServer(
         server.close(() => resolve());
       }),
   };
+}
+
+export function openAiSseReply(output: readonly Record<string, unknown>[]): MockHttpReply {
+  const responseId = `resp_${randomUUID()}`;
+  return {
+    sseEvents: [
+      { type: "response.created", response: { id: responseId, status: "in_progress", output: [] } },
+      ...output.map((item, output_index) => ({ type: "response.output_item.done", output_index, item })),
+      {
+        type: "response.completed",
+        response: {
+          id: responseId,
+          status: "completed",
+          output,
+          usage: { input_tokens: 20, output_tokens: 10, total_tokens: 30 },
+        },
+      },
+    ],
+  };
+}
+
+export function openAiNamespacedToolCallReply(
+  namespace: string,
+  name: string,
+  callId: string,
+  args: Record<string, unknown>,
+): MockHttpReply {
+  return openAiSseReply([
+    {
+      type: "function_call",
+      id: `fc_${callId}`,
+      call_id: callId,
+      namespace,
+      name,
+      arguments: JSON.stringify(args),
+    },
+  ]);
 }
 
 export function openAiTextReply(text: string, usage: Record<string, unknown> = {}): MockHttpReply {

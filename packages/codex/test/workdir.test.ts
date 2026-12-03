@@ -1,4 +1,4 @@
-import { mkdirSync, realpathSync, symlinkSync } from "node:fs";
+import { mkdirSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, parse } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -186,6 +186,131 @@ describe("Codex delegate workdir resolution", () => {
       expect(() =>
         resolveDelegateWorkdir({ serverCwd, requestedWorkdir: parentOfHome, env: { CODEX_HOME: codexHome } }),
       ).toThrow(/Refusing to run/);
+    }
+  });
+
+  it("falls back to the SessionStart-recorded workdir when launched from a plugin cache", () => {
+    const root = setup();
+    const codexHome = join(root, "codex-home");
+    const pluginCache = join(codexHome, "plugins", "cache", "mkt", "subzero", "0.1.0");
+    const project = join(root, "project");
+    const subdir = join(project, "packages", "core");
+    const sibling = join(root, "sibling");
+    mkdirSync(pluginCache, { recursive: true });
+    mkdirSync(subdir, { recursive: true });
+    mkdirSync(sibling);
+    const stateDir = join(codexHome, "subzero");
+    mkdirSync(stateDir, { recursive: true });
+    writeFileSync(
+      join(stateDir, "active-workdir.json"),
+      JSON.stringify({ session_id: "sess-1", cwd: project, updated_at: new Date().toISOString() }),
+    );
+    const serverCwd = parseWorkdir(pluginCache);
+    const env = { CODEX_HOME: codexHome };
+
+    expect(resolveDelegateWorkdir({ serverCwd, env })).toBe(realpathSync(project));
+    expect(resolveDelegateWorkdir({ serverCwd, requestedWorkdir: serverCwd, env })).toBe(
+      realpathSync(project),
+    );
+    expect(resolveDelegateWorkdir({ serverCwd, requestedWorkdir: subdir, env })).toBe(realpathSync(subdir));
+    expect(() => resolveDelegateWorkdir({ serverCwd, requestedWorkdir: sibling, env })).toThrow(
+      /outside the allowed workspace/,
+    );
+    expect(
+      resolveDelegateWorkdir({
+        serverCwd,
+        requestedWorkdir: sibling,
+        env: { ...env, SUBZERO_CODEX_ALLOWED_ROOTS: sibling },
+      }),
+    ).toBe(realpathSync(sibling));
+    expect(
+      resolveDelegateWorkdir({
+        serverCwd,
+        requestedWorkdir: sibling,
+        env: { ...env, SUBZERO_CODEX_ALLOW_OUTSIDE_WORKDIR: "1" },
+      }),
+    ).toBe(realpathSync(sibling));
+  });
+
+  it("prefers SUBZERO_WORKDIR over the recorded session workdir and ignores it when serverCwd is safe", () => {
+    const root = setup();
+    const codexHome = join(root, "codex-home");
+    const pluginCache = join(codexHome, "plugins", "cache", "mkt", "subzero", "0.1.0");
+    const recorded = join(root, "recorded");
+    const pinned = join(root, "pinned");
+    const direct = join(root, "direct");
+    mkdirSync(pluginCache, { recursive: true });
+    mkdirSync(recorded);
+    mkdirSync(pinned);
+    mkdirSync(direct);
+    const stateDir = join(codexHome, "subzero");
+    mkdirSync(stateDir, { recursive: true });
+    writeFileSync(
+      join(stateDir, "active-workdir.json"),
+      JSON.stringify({ session_id: "sess-2", cwd: recorded, updated_at: new Date().toISOString() }),
+    );
+
+    expect(
+      resolveDelegateWorkdir({
+        serverCwd: parseWorkdir(pluginCache),
+        env: { CODEX_HOME: codexHome, SUBZERO_WORKDIR: pinned },
+      }),
+    ).toBe(realpathSync(pinned));
+    expect(
+      resolveDelegateWorkdir({ serverCwd: parseWorkdir(direct), env: { CODEX_HOME: codexHome } }),
+    ).toBe(realpathSync(direct));
+  });
+
+  it("rejects stale, malformed, symlinked, or unsafe recorded session workdirs with hook trust guidance", () => {
+    const root = setup();
+    const codexHome = join(root, "codex-home");
+    const pluginCache = join(codexHome, "plugins", "cache", "mkt", "subzero", "0.1.0");
+    const regularFile = join(root, "not-a-dir.txt");
+    const stateDir = join(codexHome, "subzero");
+    const statePath = join(stateDir, "active-workdir.json");
+    mkdirSync(pluginCache, { recursive: true });
+    mkdirSync(stateDir, { recursive: true });
+    writeFileSync(regularFile, "file");
+    const serverCwd = parseWorkdir(pluginCache);
+    const env = { CODEX_HOME: codexHome };
+
+    const expectRejected = (): void => {
+      expect(() => resolveDelegateWorkdir({ serverCwd, env })).toThrow(/SessionStart/);
+      expect(() => resolveDelegateWorkdir({ serverCwd, env })).toThrow(/workdir/);
+    };
+
+    expectRejected();
+
+    const invalidPayloads = [
+      "{not json",
+      JSON.stringify(null),
+      JSON.stringify({ session_id: "x", updated_at: "now" }),
+      JSON.stringify({ session_id: "x", cwd: 123, updated_at: "now" }),
+      JSON.stringify({ session_id: "x", cwd: "relative/dir", updated_at: "now" }),
+      JSON.stringify({ session_id: "x", cwd: join(root, "deleted"), updated_at: "now" }),
+      JSON.stringify({ session_id: "x", cwd: regularFile, updated_at: "now" }),
+      JSON.stringify({ session_id: "x", cwd: parse(root).root, updated_at: "now" }),
+      JSON.stringify({ session_id: "x", cwd: homedir(), updated_at: "now" }),
+      JSON.stringify({ session_id: "x", cwd: pluginCache, updated_at: "now" }),
+    ];
+    for (const payload of invalidPayloads) {
+      writeFileSync(statePath, payload);
+      expectRejected();
+    }
+
+    if (process.platform !== "win32") {
+      removeTempDir(statePath);
+      const realProject = join(root, "real-project");
+      const realStateDir = join(root, "elsewhere");
+      mkdirSync(realProject);
+      mkdirSync(realStateDir);
+      const realStatePath = join(realStateDir, "active-workdir.json");
+      writeFileSync(
+        realStatePath,
+        JSON.stringify({ session_id: "x", cwd: realProject, updated_at: "now" }),
+      );
+      symlinkSync(realStatePath, statePath);
+      expectRejected();
     }
   });
 });

@@ -1,6 +1,17 @@
 {
-  "description": "Optional opt-in redirect from native Codex subagents to Subzero (set SUBZERO_REDIRECT_NATIVE=1).",
+  "description": "Records the session workspace for Subzero and optionally redirects native Codex subagents when SUBZERO_REDIRECT_NATIVE=1.",
   "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$PLUGIN_ROOT/hooks/session-start.mjs\"",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
     "PreToolUse": [
       {
         "matcher": "^(spawn_agent|Agent)$",

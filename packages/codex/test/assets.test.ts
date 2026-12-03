@@ -103,6 +103,17 @@ describe("Codex plugin assets", () => {
     const hooks = z
       .object({
         hooks: z.object({
+          SessionStart: z.array(
+            z.object({
+              hooks: z.array(
+                z.object({
+                  type: z.literal("command"),
+                  command: z.literal('node "$PLUGIN_ROOT/hooks/session-start.mjs"'),
+                  timeout: z.number().int().positive(),
+                }),
+              ),
+            }),
+          ),
           PreToolUse: z.array(
             z.object({
               matcher: z.literal("^(spawn_agent|Agent)$"),
@@ -118,6 +129,7 @@ describe("Codex plugin assets", () => {
         }),
       })
       .parse(readJson("hooks/hooks.json"));
+    expect(hooks.hooks.SessionStart).toHaveLength(1);
     expect(hooks.hooks.PreToolUse).toHaveLength(1);
 
     const skill = readFileSync(join(packageRoot, "skills", "freehand", "SKILL.md"), "utf8");

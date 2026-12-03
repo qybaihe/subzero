@@ -47,7 +47,20 @@ Codex exposes the MCP tool as `mcp__subzero__delegate` and the bundled skill as 
 
 ## Workspace root and sandbox boundaries
 
-Codex starts legacy `.codex-plugin` MCP servers with `cwd` inside `$CODEX_HOME/plugins/cache/...`. Always pass your current workspace's absolute path as `workdir` when calling `mcp__subzero__delegate`. If `workdir` is omitted, Subzero falls back to `SUBZERO_WORKDIR`; when the server is running from a plugin cache or system directory and neither is available, the call returns a tool error instead of running bash in the plugin cache.
+Codex starts legacy `.codex-plugin` MCP servers with `cwd` inside `$CODEX_HOME/plugins/cache/...`, never in your repository. To avoid passing `workdir` on every call, the plugin registers a `SessionStart` hook (`hooks/session-start.mjs`) that runs in your project directory and atomically writes `{ session_id, cwd, updated_at }` to `$CODEX_HOME/subzero/active-workdir.json` (directory `0700`, file `0600`). The hook never blocks session startup on error.
+
+When `workdir` is omitted and the MCP server launched from a plugin cache or system directory, `delegate` resolves the workspace in this order:
+
+1. `SUBZERO_WORKDIR`, if set.
+2. The `cwd` recorded in `$CODEX_HOME/subzero/active-workdir.json`, provided it still exists, is a directory, and is not a system root or Codex plugin cache directory.
+3. Otherwise the call returns a tool error telling you to pass `workdir`, trust the `SessionStart` hook, or set `SUBZERO_WORKDIR`. Subzero never falls back to running bash in the plugin cache.
+
+### Hook trust in Codex 0.173.0
+
+`codex plugin marketplace add` and `codex plugin add` only set `[plugins."subzero@<marketplace>"] enabled = true` in `$CODEX_HOME/config.toml`; they do not prompt for hook trust or auto-trust plugin hooks.
+
+- **Interactive TUI (`codex`)**: open the `/hooks` menu and approve/trust Subzero's `SessionStart` hook. Codex persists a hash of the hook definition; if the plugin's hook files change on upgrade, Codex requires approval again. Until trusted (and on the first session before approval), pass `workdir` explicitly.
+- **Non-interactive (`codex exec`)**: untrusted hooks are skipped silently. Pass `--dangerously-bypass-hook-trust` (or set `bypass_hook_trust = true` under `[hooks]` in `config.toml` for vetted automation) so `SessionStart` runs and records the project directory before `delegate` is called.
 
 Because `codex sandbox --permission-profile :workspace -C <workdir>` grants write access to the entire `<workdir>` tree, `workdir` (resolved through symlinks) must stay inside the session workspace root or the colon-separated `SUBZERO_CODEX_ALLOWED_ROOTS` list. Set `SUBZERO_CODEX_ALLOW_OUTSIDE_WORKDIR=1` only if you intentionally want to allow delegating into parent or sibling directories.
 
@@ -55,9 +68,10 @@ Sandboxed bash commands run with a scrubbed environment: API keys, tokens, crede
 
 Custom providers with `wire_api = "chat"` in `config.toml` (or `SUBZERO_PROVIDER=openai-chat`) use the OpenAI Chat Completions endpoint (`/chat/completions`). Set `SUBZERO_PRICE_INPUT`, `SUBZERO_PRICE_CACHED_INPUT`, `SUBZERO_PRICE_CACHE_WRITE`, and `SUBZERO_PRICE_OUTPUT` (USD per 1M tokens) to enable dollar cost metering and `max_cost_usd` enforcement for custom providers.
 
-## Optional routing hook
+## Hooks
 
-`hooks/hooks.json` registers a `PreToolUse` hook for native `spawn_agent` calls. The hook does nothing unless you set `SUBZERO_REDIRECT_NATIVE=1`. When enabled and trusted in Codex's `/hooks` menu, it blocks native `spawn_agent` calls and tells the parent model to call `mcp__subzero__delegate` instead.
+- `SessionStart` records the current project directory for automatic `workdir` resolution, as described above.
+- `PreToolUse` matches native `spawn_agent` calls and does nothing unless you set `SUBZERO_REDIRECT_NATIVE=1`. When enabled and trusted, it blocks native `spawn_agent` calls and tells the parent model to call `mcp__subzero__delegate` instead.
 
 ## Session files
 
@@ -71,4 +85,4 @@ pnpm -C packages/codex build
 pnpm -C packages/codex test
 ```
 
-The test suite validates the plugin manifests and runs the built MCP server against a mock OpenAI Responses endpoint with the real `codex sandbox` binary when Codex is installed.
+The test suite validates the plugin manifests, unit-tests the `SessionStart` hook and workdir fallback, and, when Codex is installed, installs the plugin into an isolated `CODEX_HOME` and runs real `codex exec` sessions against a local mock Responses endpoint to verify that `delegate` without `workdir` executes `codex sandbox` bash in the user's project directory.

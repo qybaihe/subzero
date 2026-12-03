@@ -12,11 +12,12 @@ import { resolveDelegateWorkdir } from "./workdir.js";
 
 const DELEGATE_TOOL_DESCRIPTION =
   "Run a FreeHand-style minimal-loop coding subagent in an isolated session with a single bash tool, self-editable transcript, and per-turn meter. " +
-  "Always pass the current workspace's absolute path in workdir. Returns the handoff summary and final [harness] meter line.";
+  "Pass the current workspace's absolute path in workdir when known; once the SessionStart hook is trusted, workdir is optional. " +
+  "Returns the handoff summary and final [harness] meter line.";
 
 const WORKDIR_PARAM_DESCRIPTION =
-  "Absolute path to the current user workspace directory. Always pass the current workspace's absolute path explicitly; " +
-  "if omitted, Subzero falls back to SUBZERO_WORKDIR or the session workspace and returns an error when launched from the Codex plugin cache.";
+  "Absolute path to the current user workspace directory. Recommended when known; if omitted, Subzero uses SUBZERO_WORKDIR, " +
+  "then the workspace recorded by the plugin's trusted SessionStart hook, and returns an error if neither is available when launched from the Codex plugin cache.";
 
 const CodexDelegateInputSchema = DelegateInputSchema.extend({
   workdir: z.string().min(1).optional().describe(WORKDIR_PARAM_DESCRIPTION),

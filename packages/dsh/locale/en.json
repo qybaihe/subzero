@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Subzero freehand subagent",
+    "description": "Adds the subagent_freehand tool for delegating self-contained coding tasks to a minimal FreeHand-style subagent powered by @subzero/core. The child runs its own loop with only a sandboxed bash tool and a per-child editable transcript, reports a [harness] usage meter after every turn, inherits the parent or explicitly selected model route, and automatically falls back to the built-in spawn provider for lower-tier models. The default subagent tool is left unchanged.",
+    "detail": "docs/DETAIL.md"
+  }
+}

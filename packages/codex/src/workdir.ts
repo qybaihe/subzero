@@ -19,7 +19,10 @@ function toPosixPath(path: string): string {
 }
 
 function isInsideOrEqual(candidate: string, root: string): boolean {
-  const rel = relative(root, candidate);
+  const insensitive = process.platform === "darwin" || process.platform === "win32";
+  const rel = insensitive
+    ? relative(root.toLowerCase(), candidate.toLowerCase())
+    : relative(root, candidate);
   return rel === "" || (rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
 }
 
@@ -54,7 +57,12 @@ function isCodexPluginDir(dir: string, env: NodeJS.ProcessEnv): boolean {
   if (isInsideOrEqual(canonical, pluginsRoot)) {
     return true;
   }
-  const marketplaces = listCanonicalSubdirs(join(pluginsDir, "cache"));
+  const cacheDir = join(pluginsDir, "cache");
+  const cacheRoot = canonicalOrUndefined(cacheDir);
+  if (cacheRoot !== undefined && isInsideOrEqual(canonical, cacheRoot)) {
+    return true;
+  }
+  const marketplaces = listCanonicalSubdirs(cacheDir);
   const pluginDirs = marketplaces.flatMap((marketplace) => listCanonicalSubdirs(marketplace));
   return [...marketplaces, ...pluginDirs].some((root) => isInsideOrEqual(canonical, root));
 }

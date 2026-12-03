@@ -159,6 +159,15 @@ describe("Codex delegate workdir resolution", () => {
       const serverCwd2 = parseWorkdir(join(codexHome2, "plugins", "cache", "mkt", "subzero", "0.1.0"));
       expect(isUnsafeDefaultWorkdir(serverCwd2, { CODEX_HOME: codexHome2 })).toBe(true);
       expect(() => resolveDelegateWorkdir({ serverCwd: serverCwd2, env: { CODEX_HOME: codexHome2 } })).toThrow(/workdir/i);
+      const cacheRoot2 = parseWorkdir(join(codexHome2, "plugins", "cache"));
+      expect(isUnsafeDefaultWorkdir(cacheRoot2, { CODEX_HOME: codexHome2 })).toBe(true);
+      expect(() =>
+        resolveDelegateWorkdir({
+          serverCwd: serverCwd2,
+          requestedWorkdir: cacheRoot2,
+          env: { CODEX_HOME: codexHome2 },
+        }),
+      ).toThrow(/Refusing to run/);
     },
   );
 

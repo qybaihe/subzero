@@ -1,0 +1,118 @@
+import { realpathSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
+import { delimiter, isAbsolute, join, parse, relative, sep } from "node:path";
+import { isTruthyFlag } from "@subzero/core";
+import { parseWorkdir, type Workdir } from "./config.js";
+
+const PLUGIN_CACHE_SEGMENT_PATTERN = /(?:^|\/)plugins\/cache(?:\/|$)/i;
+
+function canonicalOrUndefined(raw: string | undefined): string | undefined {
+  const trimmed = raw?.trim();
+  if (trimmed === undefined || trimmed.length === 0) {
+    return undefined;
+  }
+  try {
+    return realpathSync(trimmed);
+  } catch {
+    return undefined;
+  }
+}
+
+function toPosixPath(path: string): string {
+  return path.replace(/\\/g, "/");
+}
+
+function isInsideOrEqual(candidate: string, root: string): boolean {
+  const rel = relative(root, candidate);
+  return rel === "" || (rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
+}
+
+export function isUnsafeDefaultWorkdir(dir: string, env: NodeJS.ProcessEnv = process.env): boolean {
+  const canonical = canonicalOrUndefined(dir) ?? dir;
+  if (PLUGIN_CACHE_SEGMENT_PATTERN.test(toPosixPath(canonical))) {
+    return true;
+  }
+  const codexHome =
+    canonicalOrUndefined(env.CODEX_HOME) ?? canonicalOrUndefined(join(homedir(), ".codex"));
+  if (codexHome !== undefined && isInsideOrEqual(canonical, join(codexHome, "plugins"))) {
+    return true;
+  }
+  const systemDirs = [parse(canonical).root, canonicalOrUndefined(tmpdir()), canonicalOrUndefined(homedir())];
+  return systemDirs.some((systemDir) => systemDir !== undefined && canonical === systemDir);
+}
+
+function parseAllowedRoots(env: NodeJS.ProcessEnv): Workdir[] {
+  const raw = env.SUBZERO_CODEX_ALLOWED_ROOTS?.trim();
+  if (raw === undefined || raw.length === 0) {
+    return [];
+  }
+  return raw
+    .split(delimiter)
+    .map((entry) => entry.trim())
+    .filter((entry) => entry.length > 0)
+    .map((entry) => parseWorkdir(entry));
+}
+
+export function resolveDelegateWorkdir(options: {
+  readonly requestedWorkdir?: string;
+  readonly serverCwd: Workdir;
+  readonly env?: NodeJS.ProcessEnv;
+}): Workdir {
+  const env = options.env ?? process.env;
+  const { serverCwd } = options;
+  const requested = options.requestedWorkdir?.trim();
+  const hasRequested = requested !== undefined && requested.length > 0;
+
+  if (hasRequested && !isAbsolute(requested)) {
+    throw new Error(
+      `workdir must be an absolute path (received "${requested}"). Pass the current workspace's absolute path.`,
+    );
+  }
+
+  const envWorkdir = env.SUBZERO_WORKDIR?.trim();
+  const fallbackWorkdir =
+    envWorkdir !== undefined && envWorkdir.length > 0 ? parseWorkdir(envWorkdir) : undefined;
+
+  if (isTruthyFlag(env.SUBZERO_CODEX_ALLOW_OUTSIDE_WORKDIR)) {
+    if (hasRequested) {
+      return parseWorkdir(requested);
+    }
+    return fallbackWorkdir ?? serverCwd;
+  }
+
+  const serverUnsafe = isUnsafeDefaultWorkdir(serverCwd, env);
+  if ((!hasRequested || requested === serverCwd) && serverUnsafe && fallbackWorkdir === undefined) {
+    throw new Error(
+      `Cannot determine project workdir: the MCP server launched in ${serverCwd}, which is a Codex plugin cache or non-project directory. ` +
+        `Pass your workspace's absolute path in the workdir argument, or set SUBZERO_WORKDIR.`,
+    );
+  }
+
+  const candidate = hasRequested ? parseWorkdir(requested) : (fallbackWorkdir ?? serverCwd);
+  const explicitRoots = parseAllowedRoots(env);
+  let allowedRoots: readonly Workdir[];
+  if (explicitRoots.length > 0) {
+    allowedRoots = explicitRoots;
+  } else if (fallbackWorkdir !== undefined) {
+    allowedRoots = serverUnsafe ? [fallbackWorkdir] : [serverCwd, fallbackWorkdir];
+  } else if (!serverUnsafe) {
+    allowedRoots = [serverCwd];
+  } else {
+    if (isUnsafeDefaultWorkdir(candidate, env)) {
+      throw new Error(
+        `Refusing to run in Codex plugin cache or non-project directory ${candidate}. ` +
+          `Pass your workspace's absolute path in the workdir argument, or set SUBZERO_WORKDIR.`,
+      );
+    }
+    allowedRoots = [candidate];
+  }
+
+  if (!allowedRoots.some((root) => isInsideOrEqual(candidate, root))) {
+    throw new Error(
+      `workdir "${candidate}" is outside the allowed workspace root(s): ${allowedRoots.join(", ")}. ` +
+        `Codex sandbox :workspace grants write access to the entire workdir tree. ` +
+        `Pass a directory inside your workspace, add roots via SUBZERO_CODEX_ALLOWED_ROOTS, or set SUBZERO_CODEX_ALLOW_OUTSIDE_WORKDIR=1 to override.`,
+    );
+  }
+  return candidate;
+}

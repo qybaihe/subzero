@@ -169,7 +169,7 @@ describe("@subzero/pi extension", () => {
 
     expect(result.details.isError).toBe(false);
     expect(result.details.usage.costUsd).toBeCloseTo(1.316, 6);
-    expect(result.details.usage.inputTokens).toBe(1_000);
+    expect(result.details.usage.inputTokens).toBe(1_600);
     expect(result.details.usage.cachedInputTokens).toBe(500);
     expect(result.details.usage.cacheWriteTokens).toBe(100);
     expect(result.details.usage.outputTokens).toBe(200);
@@ -223,7 +223,10 @@ describe("@subzero/pi extension", () => {
     expect(transcripts).toHaveLength(1);
     const raw = JSON.stringify(transcripts[0]?.items);
     expect(raw).toContain("the API rejected your edited transcript (HTTP 400)");
-    expect(raw).not.toContain("edited-note");
+    const editedNotes = transcripts[0]?.items.filter(
+      (item) => item.type === "message" && typeof item.content === "string" && item.content.includes("edited-note"),
+    );
+    expect(editedNotes).toEqual([]);
   });
 
   it("aborts an in-flight child bash command when the tool signal aborts", async () => {

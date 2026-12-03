@@ -1,5 +1,5 @@
 const REDIRECT_REASON =
-  "Native subagent calls are redirected by Subzero (SUBZERO_REDIRECT_NATIVE=1). Delegate this task with mcp__subzero__delegate({ task, workdir?, model?, max_turns?, max_cost_usd? }) using a self-contained task brief.";
+  "Native subagent calls are redirected by Subzero (SUBZERO_REDIRECT_NATIVE=1). Delegate this task with mcp__subzero__delegate({ task, workdir, model?, max_turns?, max_cost_usd? }) using a self-contained task brief and always pass the current workspace's absolute path as workdir.";
 
 function isNativeSubagentTool(toolName) {
   if (typeof toolName !== "string") {

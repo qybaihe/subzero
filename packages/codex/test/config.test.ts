@@ -136,4 +136,68 @@ wire_api = "responses"
     expect(resolveModelConfig({ env: { SUBZERO_POLICY: "never" } }).policy).toEqual({ mode: "never" });
     expect(resolveModelConfig({ env: {} }).policy).toEqual({ mode: "auto" });
   });
+
+  it("maps custom wire_api = chat providers to openai-chat instead of openai-responses", () => {
+    const fileConfig = parseCodexConfigToml(`
+model = "deepseek-reasoner"
+model_provider = "deepseek"
+
+[model_providers.deepseek]
+name = "DeepSeek"
+base_url = "https://api.deepseek.com/v1"
+env_key = "CUSTOM_LLM_AUTH"
+wire_api = "chat"
+`);
+    const resolved = resolveModelConfig({
+      env: { CUSTOM_LLM_AUTH: "sk-deepseek" },
+      fileConfig,
+    });
+    expect(resolved.mcp.provider).toBe("openai-chat");
+    expect(resolved.mcp.apiBase).toBe("https://api.deepseek.com/v1");
+    expect(resolved.mcp.apiKey).toBe("sk-deepseek");
+
+    const explicitResponses = resolveModelConfig({
+      env: { CUSTOM_LLM_AUTH: "sk-deepseek", SUBZERO_PROVIDER: "openai-responses" },
+      fileConfig,
+    });
+    expect(explicitResponses.mcp.provider).toBe("openai-responses");
+  });
+
+  it("honors SUBZERO_PROVIDER=openai-chat and maps SUBZERO_PRICE_* into mcp.prices", () => {
+    const resolved = resolveModelConfig({
+      modelOverride: "gpt-5.1",
+      env: {
+        OPENAI_API_KEY: "sk-test",
+        SUBZERO_PROVIDER: "openai-chat",
+        SUBZERO_PRICE_INPUT: "50",
+        SUBZERO_PRICE_CACHED_INPUT: "5",
+        SUBZERO_PRICE_CACHE_WRITE: "62.5",
+        SUBZERO_PRICE_OUTPUT: "30",
+      },
+      fileConfig: { providers: new Map() },
+    });
+    expect(resolved.mcp.provider).toBe("openai-chat");
+    expect(resolved.mcp.prices).toEqual({
+      input: 50,
+      cachedInput: 5,
+      cacheWrite: 62.5,
+      output: 30,
+    });
+
+    const defaults = resolveModelConfig({
+      env: {
+        OPENAI_API_KEY: "sk-test",
+        SUBZERO_PRICE_INPUT: "2",
+        SUBZERO_PRICE_OUTPUT: "8",
+      },
+      fileConfig: { providers: new Map() },
+    });
+    expect(defaults.mcp.prices).toEqual({ input: 2, cachedInput: 2, output: 8 });
+
+    const incomplete = resolveModelConfig({
+      env: { OPENAI_API_KEY: "sk-test", SUBZERO_PRICE_INPUT: "2" },
+      fileConfig: { providers: new Map() },
+    });
+    expect(incomplete.mcp.prices).toBeUndefined();
+  });
 });

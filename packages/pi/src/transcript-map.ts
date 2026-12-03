@@ -39,7 +39,7 @@ export function extractHttpStatus(errorMessage: string): number | undefined {
 
 export function toTokenUsage(usage: Usage): TokenUsage {
   return {
-    inputTokens: usage.input,
+    inputTokens: usage.input + usage.cacheRead + usage.cacheWrite,
     cachedInputTokens: usage.cacheRead,
     cacheWriteTokens: usage.cacheWrite,
     outputTokens: usage.output,
@@ -97,8 +97,8 @@ function toPiTextPart(part: ContentPart): TextContent | ImageContent {
   }
 }
 
-function toPiAssistantContent(parts: readonly ContentPart[]): (TextContent | ToolCall)[] {
-  const content: (TextContent | ToolCall)[] = [];
+function toPiAssistantContent(parts: readonly ContentPart[]): TextContent[] {
+  const content: TextContent[] = [];
   for (const part of parts) {
     if (part.type === "text") {
       content.push({ type: "text", text: part.text });
@@ -130,6 +130,25 @@ function flushAssistant(pending: PendingAssistant | undefined, out: Message[]): 
   out.push({ ...pending, stopReason: hasToolCall ? "toolUse" : "stop" });
 }
 
+function assistantTextParts(content: Extract<TranscriptItem, { type: "message" }>["content"]): TextContent[] {
+  if (typeof content === "string") {
+    return content.length > 0 ? [{ type: "text", text: content }] : [];
+  }
+  return toPiAssistantContent(content);
+}
+
+function prependAssistantText(pending: PendingAssistant, parts: readonly TextContent[]): void {
+  if (parts.length === 0) {
+    return;
+  }
+  const firstToolCall = pending.content.findIndex((part) => part.type === "toolCall");
+  if (firstToolCall < 0) {
+    pending.content.push(...parts);
+  } else {
+    pending.content.splice(firstToolCall, 0, ...parts);
+  }
+}
+
 export function toPiMessages(
   items: readonly TranscriptItem[],
   model: Model<Api>,
@@ -137,30 +156,32 @@ export function toPiMessages(
 ): Message[] {
   const out: Message[] = [];
   let pending: PendingAssistant | undefined;
+  let awaitingResults = false;
 
   for (const item of items) {
     switch (item.type) {
       case "message": {
-        flushAssistant(pending, out);
-        pending = undefined;
         if (item.role === "user") {
+          flushAssistant(pending, out);
+          pending = undefined;
+          awaitingResults = false;
           out.push({
             role: "user",
             content: typeof item.content === "string" ? item.content : item.content.map(toPiTextPart),
             timestamp: now(),
           });
+        } else if (pending !== undefined && awaitingResults) {
+          prependAssistantText(pending, assistantTextParts(item.content));
         } else {
+          flushAssistant(pending, out);
           pending = createPendingAssistant(model, now);
-          pending.content.push(
-            ...(typeof item.content === "string"
-              ? [{ type: "text" as const, text: item.content }]
-              : toPiAssistantContent(item.content)),
-          );
+          pending.content.push(...assistantTextParts(item.content));
         }
         break;
       }
       case "tool_call": {
         pending ??= createPendingAssistant(model, now);
+        awaitingResults = true;
         const parsed = parseToolArguments(item.arguments);
         pending.content.push({
           type: "toolCall",
@@ -174,6 +195,7 @@ export function toPiMessages(
       case "tool_result": {
         flushAssistant(pending, out);
         pending = undefined;
+        awaitingResults = false;
         out.push({
           role: "toolResult",
           toolCallId: item.callId,

@@ -244,6 +244,50 @@ export function openAiBashReply(
   };
 }
 
+export function openAiChatTextReply(text: string, usage: Record<string, unknown> = {}): MockHttpReply {
+  return {
+    body: {
+      choices: [{ message: { role: "assistant", content: text }, finish_reason: "stop" }],
+      usage: { prompt_tokens: 100, completion_tokens: 20, ...usage },
+    },
+  };
+}
+
+export function openAiChatBashReply(
+  callId: string,
+  command: string,
+  options: { readonly timeoutS?: number; readonly usage?: Record<string, unknown> } = {},
+): MockHttpReply {
+  return {
+    body: {
+      choices: [
+        {
+          message: {
+            role: "assistant",
+            content: null,
+            tool_calls: [
+              {
+                id: callId,
+                type: "function",
+                function: {
+                  name: "bash",
+                  arguments: JSON.stringify({
+                    command,
+                    description: `Run ${callId}`,
+                    ...(options.timeoutS === undefined ? {} : { timeout_s: options.timeoutS }),
+                  }),
+                },
+              },
+            ],
+          },
+          finish_reason: "tool_calls",
+        },
+      ],
+      usage: { prompt_tokens: 100, completion_tokens: 20, ...options.usage },
+    },
+  };
+}
+
 export function extractRpcText(result: Record<string, unknown>): string {
   const parsed = z
     .object({

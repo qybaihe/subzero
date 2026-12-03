@@ -2,7 +2,7 @@ import { readFileSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { isAbsolute, join, resolve } from "node:path";
 import { z } from "zod";
-import type { SubzeroPolicy } from "@subzero/core";
+import type { ModelPrices, SubzeroPolicy } from "@subzero/core";
 import type { ResolvedModelConfig as McpResolvedModelConfig } from "@subzero/mcp";
 
 export type Workdir = string & { readonly __brand: "Workdir" };
@@ -422,6 +422,60 @@ function resolvePolicyMode(env: NodeJS.ProcessEnv): SubzeroPolicy {
   }
 }
 
+function resolveMcpProvider(
+  kind: ProviderKind,
+  entry: ModelProviderEntry | undefined,
+  env: NodeJS.ProcessEnv,
+): McpResolvedModelConfig["provider"] {
+  switch (env.SUBZERO_PROVIDER?.trim().toLowerCase()) {
+    case "anthropic":
+      return "anthropic";
+    case "openai-chat":
+    case "chat":
+      return "openai-chat";
+    case "openai":
+    case "openai-responses":
+    case "responses":
+      return "openai-responses";
+    default:
+      break;
+  }
+  if (kind === "anthropic") {
+    return "anthropic";
+  }
+  return entry?.wireApi?.trim().toLowerCase() === "chat" ? "openai-chat" : "openai-responses";
+}
+
+const PriceSchema = z.coerce.number().finite().nonnegative();
+
+function parsePrice(raw: string | undefined, name: string): number | undefined {
+  const trimmed = raw?.trim();
+  if (trimmed === undefined || trimmed.length === 0) {
+    return undefined;
+  }
+  const parsed = PriceSchema.safeParse(trimmed);
+  if (!parsed.success) {
+    throw new Error(`${name} must be a non-negative number (USD per 1M tokens)`);
+  }
+  return parsed.data;
+}
+
+function resolvePrices(env: NodeJS.ProcessEnv): ModelPrices | undefined {
+  const input = parsePrice(env.SUBZERO_PRICE_INPUT, "SUBZERO_PRICE_INPUT");
+  const output = parsePrice(env.SUBZERO_PRICE_OUTPUT, "SUBZERO_PRICE_OUTPUT");
+  const cachedInput = parsePrice(env.SUBZERO_PRICE_CACHED_INPUT, "SUBZERO_PRICE_CACHED_INPUT");
+  const cacheWrite = parsePrice(env.SUBZERO_PRICE_CACHE_WRITE, "SUBZERO_PRICE_CACHE_WRITE");
+  if (input === undefined || output === undefined) {
+    return undefined;
+  }
+  return {
+    input,
+    cachedInput: cachedInput ?? input,
+    ...(cacheWrite === undefined ? {} : { cacheWrite }),
+    output,
+  };
+}
+
 export function resolveModelConfig(options: {
   readonly modelOverride?: string;
   readonly env?: NodeJS.ProcessEnv;
@@ -450,7 +504,8 @@ export function resolveModelConfig(options: {
   const baseUrl = (envBaseUrl ?? nonEmpty(entry?.baseUrl) ?? defaultBaseUrl).replace(/\/+$/, "");
   const { apiKey, checkedEnvVars } = resolveApiKey(inferredKind, entry, fileConfig, env);
   const requiresApiKey = entry === undefined || entry.envKey !== undefined;
-  const provider = inferredKind === "anthropic" ? "anthropic" : "openai-responses";
+  const provider = resolveMcpProvider(inferredKind, entry, env);
+  const prices = resolvePrices(env);
   const contextWindow = inferredKind === "anthropic" ? 200_000 : undefined;
   return {
     mcp: {
@@ -461,6 +516,7 @@ export function resolveModelConfig(options: {
       maxTokens: 16_384,
       ...(contextWindow === undefined ? {} : { contextWindow }),
       ...(apiKey === undefined ? {} : { apiKey }),
+      ...(prices === undefined ? {} : { prices }),
     },
     kind: inferredKind,
     baseUrl,

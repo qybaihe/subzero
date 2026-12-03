@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
@@ -10,6 +10,7 @@ import {
   extractRpcText,
   findCodexBinary,
   makeTempDir,
+  openAiChatBashReply,
   openAiBashReply,
   openAiTextReply,
   removeTempDir,
@@ -71,12 +72,18 @@ describe("Subzero MCP stdio server", () => {
         tools: z.array(
           z.object({
             name: z.literal("delegate"),
-            inputSchema: z.object({ required: z.array(z.literal("task")) }),
+            description: z.string(),
+            inputSchema: z.object({
+              required: z.array(z.literal("task")),
+              properties: z.object({ workdir: z.object({ description: z.string() }) }),
+            }),
           }),
         ),
       })
       .parse(list);
     expect(tools.tools).toHaveLength(1);
+    expect(tools.tools[0]?.description).toContain("workdir");
+    expect(tools.tools[0]?.inputSchema.properties.workdir.description).toMatch(/absolute path/i);
   });
 
   it("rejects invalid delegate arguments as a tool error without dropping the connection", async () => {
@@ -88,7 +95,149 @@ describe("Subzero MCP stdio server", () => {
     expect(await client.request("ping")).toEqual({});
   });
 
+  it("refuses to run in a Codex plugin cache directory when workdir is omitted", async () => {
+    const root = makeTempDir("subzero-codex-cache-");
+    tempDirs.push(root);
+    const pluginCache = join(root, "codex-home", "plugins", "cache", "mkt", "subzero", "0.1.0");
+    mkdirSync(pluginCache, { recursive: true });
+    const mock = await startMockHttpServer(() => openAiTextReply("should not run"));
+    try {
+      const client = new McpStdioClient({
+        cwd: pluginCache,
+        env: {
+          PATH: process.env.PATH ?? "/usr/bin:/bin",
+          HOME: root,
+          SUBZERO_MODEL: "gpt-5.1",
+          OPENAI_API_KEY: "sk-test",
+          OPENAI_BASE_URL: `${mock.baseUrl}/v1`,
+        },
+      });
+      clients.push(client);
+      await client.initialize();
+
+      const result = await client.request("tools/call", {
+        name: "delegate",
+        arguments: { task: "Do work without workdir." },
+      });
+      expect(result.isError).toBe(true);
+      expect(extractRpcText(result)).toMatch(/workdir/i);
+      expect(extractRpcText(result)).toContain("SUBZERO_WORKDIR");
+      expect(mock.requests).toHaveLength(0);
+    } finally {
+      await mock.close();
+    }
+  });
+
+  it("rejects a delegate workdir outside the session workspace before running any bash", async () => {
+    const root = makeTempDir("subzero-codex-escape-");
+    tempDirs.push(root);
+    const project = join(root, "project");
+    mkdirSync(project);
+    const mock = await startMockHttpServer(() => openAiTextReply("should not run"));
+    try {
+      const client = new McpStdioClient({
+        cwd: project,
+        env: {
+          PATH: process.env.PATH ?? "/usr/bin:/bin",
+          HOME: root,
+          SUBZERO_MODEL: "gpt-5.1",
+          OPENAI_API_KEY: "sk-test",
+          OPENAI_BASE_URL: `${mock.baseUrl}/v1`,
+        },
+      });
+      clients.push(client);
+      await client.initialize();
+
+      const result = await client.request("tools/call", {
+        name: "delegate",
+        arguments: { task: "Write to parent.", workdir: root },
+      });
+      expect(result.isError).toBe(true);
+      expect(extractRpcText(result)).toContain("outside the allowed workspace");
+      expect(mock.requests).toHaveLength(0);
+    } finally {
+      await mock.close();
+    }
+  });
+
   describeWithCodex("with real codex sandbox", () => {
+    it("routes wire_api=chat providers to chat/completions, scrubs secrets, and enforces max_cost_usd via SUBZERO_PRICE_*", async () => {
+      expect(codexBin).toBeDefined();
+      const root = makeTempDir("subzero-codex-chat-");
+      tempDirs.push(root);
+      const codexHome = join(root, "codex-home");
+      const workdir = join(root, "project");
+      mkdirSync(codexHome, { recursive: true });
+      mkdirSync(workdir);
+
+      const mock = await startMockHttpServer((req, index) => {
+        expect(req.url).toBe("/v1/chat/completions");
+        expect(req.headers.authorization).toBe("Bearer sk-custom-auth");
+        expect(req.body.model).toBe("deepseek-reasoner");
+        if (index === 0) {
+          return openAiChatBashReply("chat1", 'echo "DB=${DATABASE_URL:-unset} AUTH=${CUSTOM_LLM_AUTH:-unset}"', {
+            usage: { prompt_tokens: 200, completion_tokens: 50 },
+          });
+        }
+        return openAiTextReply("unreachable");
+      });
+
+      writeFileSync(
+        join(codexHome, "config.toml"),
+        [
+          'model = "deepseek-reasoner"',
+          'model_provider = "deepseek"',
+          "",
+          "[model_providers.deepseek]",
+          'name = "DeepSeek"',
+          `base_url = "${mock.baseUrl}/v1"`,
+          'env_key = "CUSTOM_LLM_AUTH"',
+          'wire_api = "chat"',
+          "",
+        ].join("\n"),
+      );
+
+      try {
+        const client = new McpStdioClient({
+          cwd: workdir,
+          env: {
+            PATH: process.env.PATH ?? "/usr/bin:/bin",
+            HOME: root,
+            TMPDIR: process.env.TMPDIR ?? "/tmp",
+            CODEX_HOME: codexHome,
+            SUBZERO_CODEX_BIN: codexBin ?? "",
+            CUSTOM_LLM_AUTH: "sk-custom-auth",
+            DATABASE_URL: "postgres://user:secret@localhost/prod",
+            SUBZERO_PRICE_INPUT: "50",
+            SUBZERO_PRICE_CACHED_INPUT: "5",
+            SUBZERO_PRICE_OUTPUT: "30",
+          },
+        });
+        clients.push(client);
+        await client.initialize();
+
+        const result = await client.request("tools/call", {
+          name: "delegate",
+          arguments: { task: "Probe env then stop at budget.", max_turns: 5, max_cost_usd: 0.01 },
+        });
+
+        expect(mock.requests).toHaveLength(1);
+        expect(result.isError).toBeUndefined();
+        const text = extractRpcText(result);
+        expect(text).toContain("Subzero stopped at max_cost_usd");
+        expect(text).toContain("$0.01");
+        const transcriptMatch = /transcript: (.+\/transcript\.json)/.exec(text);
+        const transcript = parseTranscriptJson(readFileSync(transcriptMatch?.[1] ?? "", "utf8"));
+        const toolOutput = transcript
+          .filter((item) => item.type === "tool_result")
+          .map((item) => item.output)
+          .join("\n");
+        expect(toolOutput).toContain("DB=unset AUTH=unset");
+      } finally {
+        await mock.close();
+      }
+    }, 30_000);
+
     it("executes bash inside codex sandbox, kills on timeout_s, and returns a final meter line", async () => {
       expect(codexBin).toBeDefined();
       const sandboxProbe = [

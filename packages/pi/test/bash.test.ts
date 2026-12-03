@@ -119,4 +119,74 @@ describe("createPiBashExecutor", () => {
     }
     expect(performance.now() - startedAt).toBeLessThan(1_500);
   });
+
+  it.skipIf(process.platform === "win32")(
+    "kills background subshells on abort even after the shell leader has already exited",
+    async () => {
+      const cwd = setup();
+      const marker = join(cwd, "pwned");
+      const controller = new AbortController();
+      const execBash = createPiBashExecutor({
+        cwd,
+        resolveShell: () => ({ shell: "/bin/bash", args: ["-c"] }),
+      });
+
+      const result = await execBash({
+        command: `(sleep 1.5; echo pwned > "${marker}") &`,
+        timeoutS: seconds(1),
+        signal: controller.signal,
+      });
+      expect(result.type).toBe("exited");
+
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      controller.abort();
+      await new Promise((resolve) => setTimeout(resolve, 1_700));
+
+      expect(existsSync(marker)).toBe(false);
+    },
+  );
+
+  it.skipIf(process.platform === "win32")(
+    "kills background subshells when timeout_s elapses after the shell leader exited",
+    async () => {
+      const cwd = setup();
+      const marker = join(cwd, "pwned-timeout");
+      const execBash = createPiBashExecutor({
+        cwd,
+        resolveShell: () => ({ shell: "/bin/bash", args: ["-c"] }),
+      });
+
+      const result = await execBash({
+        command: `(sleep 1.5; echo pwned > "${marker}") &`,
+        timeoutS: seconds(1),
+        signal: new AbortController().signal,
+      });
+      expect(result.type).toBe("exited");
+
+      await new Promise((resolve) => setTimeout(resolve, 1_800));
+      expect(existsSync(marker)).toBe(false);
+    },
+  );
+
+  it.skipIf(process.platform === "win32")(
+    "allows background jobs with redirected stdio to complete after the shell exits",
+    async () => {
+      const cwd = setup();
+      const marker = join(cwd, "daemon-done");
+      const execBash = createPiBashExecutor({
+        cwd,
+        resolveShell: () => ({ shell: "/bin/bash", args: ["-c"] }),
+      });
+
+      const result = await execBash({
+        command: `nohup bash -c 'sleep 0.3; echo done > "${marker}"' > /dev/null 2>&1 &`,
+        timeoutS: seconds(1),
+        signal: new AbortController().signal,
+      });
+      expect(result.type).toBe("exited");
+
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      expect(readFileSync(marker, "utf8").trim()).toBe("done");
+    },
+  );
 });

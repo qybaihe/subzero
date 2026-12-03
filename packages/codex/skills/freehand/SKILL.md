@@ -31,9 +31,9 @@ The subagent cannot see the parent conversation. Every `task` brief must include
 Call `mcp__subzero__delegate` with:
 
 - `task` (required): the self-contained brief.
-- `workdir` (optional): absolute workspace directory; defaults to the MCP server's working directory.
+- `workdir` (always pass this): the current workspace's absolute path. Codex launches plugin MCP servers from its plugin cache (`$CODEX_HOME/plugins/cache/...`), never from your repository, so always pass the current workspace's absolute path explicitly. When omitted, Subzero falls back to `SUBZERO_WORKDIR` (or the session workspace outside a plugin cache) and otherwise returns a tool error. The path must stay inside the session workspace or `SUBZERO_CODEX_ALLOWED_ROOTS` unless `SUBZERO_CODEX_ALLOW_OUTSIDE_WORKDIR=1` is set.
 - `model` (optional): model ID or `provider/model` override (for example `gpt-5.1` or `anthropic/claude-sonnet-4-5`).
 - `max_turns` (optional): maximum model turns before stopping.
-- `max_cost_usd` (optional): USD budget cap when model pricing is known.
+- `max_cost_usd` (optional): USD budget cap when model pricing is known (`SUBZERO_PRICE_INPUT` / `SUBZERO_PRICE_CACHED_INPUT` / `SUBZERO_PRICE_CACHE_WRITE` / `SUBZERO_PRICE_OUTPUT`, USD per 1M tokens).
 
-The tool returns plain text containing the stop status, transcript path, the subagent's final handoff summary, and the final `[harness]` meter line. Parallel delegations get isolated transcripts under `<workdir>/.subzero/sessions/<id>/transcript.json`.
+The tool returns plain text containing the stop status, transcript path, the subagent's final handoff summary, and the final `[harness]` meter line. Parallel delegations get isolated transcripts under `<os.tmpdir()>/subzero-codex/<uuid>/transcript.json`, outside your repository.

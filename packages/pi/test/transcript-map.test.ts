@@ -28,11 +28,30 @@ describe("transcript-map", () => {
         cost: { input: 0.0024, output: 0.00272, cacheRead: 0.0004, cacheWrite: 0.000375, total: 0.005895 },
       }),
     ).toEqual({
-      inputTokens: 1_200,
+      inputTokens: 2_150,
       cachedInputTokens: 800,
       cacheWriteTokens: 150,
       outputTokens: 340,
       costUsd: 0.005895,
+    });
+  });
+
+  it("counts cached read and cache write tokens in total inputTokens because Pi usage.input is uncached-only", () => {
+    expect(
+      toTokenUsage({
+        input: 120,
+        output: 50,
+        cacheRead: 148_000,
+        cacheWrite: 1_000,
+        totalTokens: 149_170,
+        cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0.12 },
+      }),
+    ).toEqual({
+      inputTokens: 149_120,
+      cachedInputTokens: 148_000,
+      cacheWriteTokens: 1_000,
+      outputTokens: 50,
+      costUsd: 0.12,
     });
   });
 
@@ -72,6 +91,57 @@ describe("transcript-map", () => {
     ]);
     expect(messages[2]).toMatchObject({ role: "toolResult", toolCallId: "c1", toolName: "bash", isError: false });
     expect(messages[3]).toMatchObject({ role: "toolResult", toolCallId: "c2", toolName: "bash", isError: false });
+  });
+
+  it("merges assistant messages interleaved after tool calls into the same toolUse message before tool results", () => {
+    const messages = toPiMessages(
+      [
+        { type: "message", role: "user", content: "inspect" },
+        { type: "message", role: "assistant", content: "Before call." },
+        {
+          type: "tool_call",
+          callId: "c1",
+          name: "bash",
+          arguments: JSON.stringify({ command: "pwd", description: "Print cwd" }),
+        },
+        { type: "message", role: "assistant", content: "Interleaved note." },
+        {
+          type: "tool_call",
+          callId: "c2",
+          name: "bash",
+          arguments: JSON.stringify({ command: "ls", description: "List files" }),
+        },
+        { type: "message", role: "assistant", content: [{ type: "text", text: "Second note." }] },
+        { type: "tool_result", callId: "c1", output: "/work\n[exit 0, 0.0s]" },
+        { type: "tool_result", callId: "c2", output: "file.ts\n[exit 0, 0.0s]" },
+        { type: "message", role: "assistant", content: "All done." },
+      ],
+      model,
+      () => 1_700_000_000_000,
+    );
+
+    expect(messages.map((message) => message.role)).toEqual([
+      "user",
+      "assistant",
+      "toolResult",
+      "toolResult",
+      "assistant",
+    ]);
+    const assistant = messages[1];
+    if (assistant?.role !== "assistant") {
+      throw new Error("expected assistant message");
+    }
+    expect(assistant.stopReason).toBe("toolUse");
+    expect(assistant.content).toEqual([
+      { type: "text", text: "Before call." },
+      { type: "text", text: "Interleaved note." },
+      { type: "text", text: "Second note." },
+      { type: "toolCall", id: "c1", name: "bash", arguments: { command: "pwd", description: "Print cwd" } },
+      { type: "toolCall", id: "c2", name: "bash", arguments: { command: "ls", description: "List files" } },
+    ]);
+    expect(messages[2]).toMatchObject({ role: "toolResult", toolCallId: "c1" });
+    expect(messages[3]).toMatchObject({ role: "toolResult", toolCallId: "c2" });
+    expect(messages[4]).toMatchObject({ role: "assistant", stopReason: "stop", content: [{ type: "text", text: "All done." }] });
   });
 
   it("converts user image content parts into Pi image blocks", () => {

@@ -9,6 +9,8 @@ type ShellConfig = ReturnType<typeof getShellConfig>;
 
 const DEFAULT_MAX_OUTPUT_BYTES = 4 * 1024 * 1024;
 const EXIT_STDIO_GRACE_MS = 100;
+const KILL_GRACE_MS = 250;
+const GROUP_POLL_MS = 50;
 const ANSI_PATTERN =
   /[\u001b\u009b][[\]()#;?]*(?:(?:(?:[a-zA-Z\d]*(?:;[-a-zA-Z\d\/#&.:=?%@~_]+)*)?\u0007)|(?:(?:\d{1,4}(?:[;:]\d{0,4})*)?[\dA-PR-TZcf-nq-uy=><~]))/g;
 const CONTROL_CHARS_PATTERN = /[\x00-\x08\x0B\x0C\x0E-\x1F\uFFF9-\uFFFB]/g;
@@ -19,7 +21,7 @@ export interface PiBashExecutorOptions {
   readonly resolveShell?: () => ShellConfig;
 }
 
-function signalProcess(target: number, signal: NodeJS.Signals): boolean {
+function signalProcess(target: number, signal: NodeJS.Signals | 0): boolean {
   try {
     process.kill(target, signal);
     return true;
@@ -28,7 +30,7 @@ function signalProcess(target: number, signal: NodeJS.Signals): boolean {
   }
 }
 
-function killProcessGroup(pid: number): void {
+function signalProcessGroup(pid: number, signal: NodeJS.Signals): void {
   if (process.platform === "win32") {
     const killer = spawn("taskkill", ["/F", "/T", "/PID", String(pid)], {
       stdio: "ignore",
@@ -37,12 +39,19 @@ function killProcessGroup(pid: number): void {
     killer.once("error", () => undefined);
     return;
   }
-  if (process.platform === "darwin") {
+  if (signal === "SIGKILL" && process.platform === "darwin") {
     signalProcess(-pid, "SIGSTOP");
   }
-  if (!signalProcess(-pid, "SIGKILL")) {
-    signalProcess(pid, "SIGKILL");
+  if (!signalProcess(-pid, signal)) {
+    signalProcess(pid, signal);
   }
+}
+
+function isProcessGroupAlive(pid: number | undefined): boolean {
+  if (pid === undefined || process.platform === "win32") {
+    return false;
+  }
+  return signalProcess(-pid, 0);
 }
 
 function shellInvocation(
@@ -110,6 +119,7 @@ export function createPiBashExecutor(options: PiBashExecutorOptions): SubzeroHos
     }
 
     const child = spawnShell(shellInvocation(shellConfig, command), options.cwd);
+    const childPid = child.pid;
 
     const decoder = new StringDecoder("utf8");
     const chunks: string[] = [];
@@ -120,9 +130,14 @@ export function createPiBashExecutor(options: PiBashExecutorOptions): SubzeroHos
     let exitCode: number | null = null;
     let exitSignal: NodeJS.Signals | null = null;
     let postExitTimer: NodeJS.Timeout | undefined;
+    let killTimer: NodeJS.Timeout | undefined;
+    let groupPollTimer: NodeJS.Timeout | undefined;
     let armPostExitTimer: () => void = () => undefined;
+    let disarmTriggers: () => void = () => undefined;
+    let cleanupWatchers: () => void = () => undefined;
     let stdoutEnded = false;
     let stderrEnded = false;
+    let finalized = false;
 
     const append = (data: Buffer): void => {
       if (!truncated) {
@@ -142,11 +157,34 @@ export function createPiBashExecutor(options: PiBashExecutorOptions): SubzeroHos
       }
     };
 
+    const syncWatchers = (): void => {
+      if (!exited || finalized) {
+        return;
+      }
+      if (!isProcessGroupAlive(childPid)) {
+        cleanupWatchers();
+        return;
+      }
+      if (stdoutEnded && stderrEnded && killReason === undefined) {
+        disarmTriggers();
+        return;
+      }
+      if (groupPollTimer === undefined && process.platform !== "win32") {
+        groupPollTimer = setInterval(() => {
+          if (!isProcessGroupAlive(childPid)) {
+            cleanupWatchers();
+          }
+        }, GROUP_POLL_MS);
+      }
+    };
+
     const onStdoutEnd = (): void => {
       stdoutEnded = true;
+      syncWatchers();
     };
     const onStderrEnd = (): void => {
       stderrEnded = true;
+      syncWatchers();
     };
 
     child.stdout.on("data", append);
@@ -155,18 +193,43 @@ export function createPiBashExecutor(options: PiBashExecutorOptions): SubzeroHos
     child.stderr.once("end", onStderrEnd);
 
     const kill = (reason: "timeout" | "abort"): void => {
-      if (killReason !== undefined || exited) {
+      if (killReason !== undefined) {
         return;
       }
       killReason = reason;
-      if (child.pid !== undefined) {
-        killProcessGroup(child.pid);
+      if (childPid === undefined) {
+        return;
       }
+      if (process.platform === "win32") {
+        signalProcessGroup(childPid, "SIGKILL");
+        return;
+      }
+      signalProcessGroup(childPid, "SIGTERM");
+      killTimer = setTimeout(() => {
+        signalProcessGroup(childPid, "SIGKILL");
+      }, KILL_GRACE_MS);
     };
 
     const timeoutId = setTimeout(() => kill("timeout"), timeoutS * 1_000);
     const onAbort = (): void => kill("abort");
     signal.addEventListener("abort", onAbort, { once: true });
+
+    disarmTriggers = (): void => {
+      clearTimeout(timeoutId);
+      signal.removeEventListener("abort", onAbort);
+      if (groupPollTimer !== undefined) {
+        clearInterval(groupPollTimer);
+        groupPollTimer = undefined;
+      }
+    };
+
+    cleanupWatchers = (): void => {
+      disarmTriggers();
+      if (killTimer !== undefined) {
+        clearTimeout(killTimer);
+        killTimer = undefined;
+      }
+    };
 
     const code = await new Promise<number | null>((resolve) => {
       let settled = false;
@@ -176,8 +239,12 @@ export function createPiBashExecutor(options: PiBashExecutorOptions): SubzeroHos
           return;
         }
         settled = true;
+        finalized = true;
         if (postExitTimer !== undefined) {
           clearTimeout(postExitTimer);
+        }
+        if (groupPollTimer === undefined) {
+          cleanupWatchers();
         }
         child.stdout.removeListener("data", append);
         child.stderr.removeListener("data", append);
@@ -205,12 +272,14 @@ export function createPiBashExecutor(options: PiBashExecutorOptions): SubzeroHos
         if (!exited) {
           chunks.push(error.message);
         }
+        cleanupWatchers();
         finalize(1);
       });
       child.once("exit", (exitStatus: number | null, signalName: NodeJS.Signals | null) => {
         exited = true;
         exitCode = exitStatus;
         exitSignal = signalName;
+        syncWatchers();
         maybeFinalize();
         if (!settled) {
           arm();
@@ -221,8 +290,6 @@ export function createPiBashExecutor(options: PiBashExecutorOptions): SubzeroHos
       });
     });
 
-    clearTimeout(timeoutId);
-    signal.removeEventListener("abort", onAbort);
     child.stdout.off("end", onStdoutEnd);
     child.stderr.off("end", onStderrEnd);
 

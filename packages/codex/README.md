@@ -45,6 +45,16 @@ Each subagent runs inside the shared `@subzero/mcp` stdio server. Bash commands 
 
 Codex exposes the MCP tool as `mcp__subzero__delegate` and the bundled skill as `subzero:freehand`. The `.mcp.json` file sets `default_tools_approval_mode` to `"approve"` and `tool_timeout_sec` to `3600`, so Codex does not prompt for approval or cut off long runs at its 300-second default.
 
+## Workspace root and sandbox boundaries
+
+Codex starts legacy `.codex-plugin` MCP servers with `cwd` inside `$CODEX_HOME/plugins/cache/...`. Always pass your current workspace's absolute path as `workdir` when calling `mcp__subzero__delegate`. If `workdir` is omitted, Subzero falls back to `SUBZERO_WORKDIR`; when the server is running from a plugin cache or system directory and neither is available, the call returns a tool error instead of running bash in the plugin cache.
+
+Because `codex sandbox --permission-profile :workspace -C <workdir>` grants write access to the entire `<workdir>` tree, `workdir` (resolved through symlinks) must stay inside the session workspace root or the colon-separated `SUBZERO_CODEX_ALLOWED_ROOTS` list. Set `SUBZERO_CODEX_ALLOW_OUTSIDE_WORKDIR=1` only if you intentionally want to allow delegating into parent or sibling directories.
+
+Sandboxed bash commands run with a scrubbed environment: API keys, tokens, credentials, `DATABASE_URL`-style connection strings, and every `env_key` declared under `[model_providers]` in `config.toml` are removed unless `SUBZERO_BASH_INHERIT_SECRETS=1` is set. `codex sandbox` itself runs with an isolated empty `CODEX_HOME` under the temp directory, because Codex CLI parses `config.toml` on startup and rejects custom `wire_api = "chat"` providers even for `codex sandbox`.
+
+Custom providers with `wire_api = "chat"` in `config.toml` (or `SUBZERO_PROVIDER=openai-chat`) use the OpenAI Chat Completions endpoint (`/chat/completions`). Set `SUBZERO_PRICE_INPUT`, `SUBZERO_PRICE_CACHED_INPUT`, `SUBZERO_PRICE_CACHE_WRITE`, and `SUBZERO_PRICE_OUTPUT` (USD per 1M tokens) to enable dollar cost metering and `max_cost_usd` enforcement for custom providers.
+
 ## Optional routing hook
 
 `hooks/hooks.json` registers a `PreToolUse` hook for native `spawn_agent` calls. The hook does nothing unless you set `SUBZERO_REDIRECT_NATIVE=1`. When enabled and trusted in Codex's `/hooks` menu, it blocks native `spawn_agent` calls and tells the parent model to call `mcp__subzero__delegate` instead.

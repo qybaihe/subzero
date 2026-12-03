@@ -2,11 +2,38 @@
 import { randomUUID } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { z } from "zod";
 import { formatMeter } from "@subzero/core";
 import type { MeterSnapshot, SubzeroResult, SubzeroStopReason } from "@subzero/core";
-import { startStdioServer } from "@subzero/mcp";
+import { DelegateInputSchema, startStdioServer } from "@subzero/mcp";
 import { parseWorkdir, resolveModelConfig } from "./config.js";
 import { createCodexSandboxExecutor, resolveCodexBinary } from "./sandbox.js";
+import { resolveDelegateWorkdir } from "./workdir.js";
+
+const DELEGATE_TOOL_DESCRIPTION =
+  "Run a FreeHand-style minimal-loop coding subagent in an isolated session with a single bash tool, self-editable transcript, and per-turn meter. " +
+  "Always pass the current workspace's absolute path in workdir. Returns the handoff summary and final [harness] meter line.";
+
+const WORKDIR_PARAM_DESCRIPTION =
+  "Absolute path to the current user workspace directory. Always pass the current workspace's absolute path explicitly; " +
+  "if omitted, Subzero falls back to SUBZERO_WORKDIR or the session workspace and returns an error when launched from the Codex plugin cache.";
+
+const CodexDelegateInputSchema = DelegateInputSchema.extend({
+  workdir: z.string().min(1).optional().describe(WORKDIR_PARAM_DESCRIPTION),
+});
+
+const ListToolsRequestSchema = z.object({
+  method: z.literal("tools/list"),
+  params: z.object({ cursor: z.string().optional() }).optional(),
+});
+
+const McpInputJsonSchema = z
+  .object({
+    type: z.literal("object"),
+    properties: z.record(z.string(), z.unknown()).optional(),
+    required: z.array(z.string()).optional(),
+  })
+  .loose();
 
 function statusHeadline(status: SubzeroStopReason): string {
   switch (status) {
@@ -74,13 +101,18 @@ function formatCodexHandoff(
 }
 
 async function main(): Promise<void> {
-  const cwd = parseWorkdir(process.cwd());
-  await startStdioServer({
-    cwd,
+  const serverCwd = parseWorkdir(process.cwd());
+  const configuredWorkdir = process.env.SUBZERO_WORKDIR?.trim();
+  const defaultCwd =
+    configuredWorkdir !== undefined && configuredWorkdir.length > 0
+      ? parseWorkdir(configuredWorkdir)
+      : serverCwd;
+  const server = await startStdioServer({
+    cwd: defaultCwd,
     resolveModel: (modelOverride) => resolveModelConfig({ modelOverride }).mcp,
     createExecBash: (workdir) =>
       createCodexSandboxExecutor({
-        workdir: parseWorkdir(workdir),
+        workdir: resolveDelegateWorkdir({ requestedWorkdir: workdir, serverCwd }),
         codexBin: resolveCodexBinary(),
       }),
     sessionDirFor: () => join(tmpdir(), "subzero-codex", randomUUID()),
@@ -88,6 +120,18 @@ async function main(): Promise<void> {
     formatOutcome: (result, lastMeter) =>
       formatCodexHandoff(result, lastMeter, resolveModelConfig({}).mcp.contextWindow),
   });
+
+  const inputSchema = McpInputJsonSchema.parse(z.toJSONSchema(CodexDelegateInputSchema));
+  server.server.setRequestHandler(ListToolsRequestSchema, () => ({
+    tools: [
+      {
+        name: "delegate",
+        title: "Delegate to Subzero",
+        description: DELEGATE_TOOL_DESCRIPTION,
+        inputSchema,
+      },
+    ],
+  }));
 }
 
 main().catch((error: unknown) => {

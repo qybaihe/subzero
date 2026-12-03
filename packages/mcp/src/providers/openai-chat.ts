@@ -1,5 +1,5 @@
 import { ModelCallError } from "@subzero/core";
-import type { ModelRequest, ModelResponse, TokenUsage, TranscriptItem } from "@subzero/core";
+import type { ContentPart, ModelRequest, ModelResponse, TokenUsage, TranscriptItem } from "@subzero/core";
 import { z } from "zod";
 import { buildEndpoint } from "../config.js";
 import type { ResolvedModelConfig } from "../config.js";
@@ -52,121 +52,131 @@ const ChatCompletionResponseSchema = z.object({
   usage: ChatUsageSchema.nullable().optional(),
 });
 
-const ChatStreamChunkSchema = z.object({
-  choices: z
-    .array(
-      z.object({
-        delta: z
-          .object({
-            content: z.string().nullable().optional(),
-            refusal: z.string().nullable().optional(),
-            tool_calls: z
-              .array(
-                z.object({
-                  index: z.number().int().nonnegative(),
-                  id: z.string().optional(),
-                  function: z
-                    .object({
-                      name: z.string().optional(),
-                      arguments: z.string().optional(),
-                    })
-                    .optional(),
-                }),
-              )
-              .optional(),
-          })
-          .optional(),
-        finish_reason: z.string().nullable().optional(),
-      }),
-    )
+const ChatStreamToolCallDeltaSchema = z.object({
+  index: z.number().int().nonnegative(),
+  id: z.string().nullable().optional(),
+  function: z
+    .object({
+      name: z.string().nullable().optional(),
+      arguments: z.string().nullable().optional(),
+    })
+    .nullable()
     .optional(),
+});
+
+const ChatStreamChoiceSchema = z.object({
+  delta: z
+    .object({
+      content: z.string().nullable().optional(),
+      refusal: z.string().nullable().optional(),
+      tool_calls: z.array(ChatStreamToolCallDeltaSchema).optional(),
+    })
+    .optional(),
+  finish_reason: z.string().nullable().optional(),
+});
+
+const ChatStreamChunkSchema = z.object({
+  choices: z.array(ChatStreamChoiceSchema).optional(),
   usage: ChatUsageSchema.nullable().optional(),
 });
 
 type ChatToolCall = z.infer<typeof ChatToolCallSchema>;
 type ChatUsage = z.infer<typeof ChatUsageSchema>;
+type ChatStreamToolCallDelta = z.infer<typeof ChatStreamToolCallDeltaSchema>;
+type ChatStreamChoice = z.infer<typeof ChatStreamChoiceSchema>;
 
 type ChatContentPart =
   | { readonly type: "text"; readonly text: string }
   | { readonly type: "image_url"; readonly image_url: { readonly url: string } };
 
+type ChatWireToolMessage = { readonly role: "tool"; readonly tool_call_id: string; readonly content: string };
+
 type ChatWireMessage =
   | { readonly role: "system"; readonly content: string }
   | { readonly role: "user"; readonly content: string | readonly ChatContentPart[] }
   | { readonly role: "assistant"; readonly content: string | null; readonly tool_calls?: readonly ChatToolCall[] }
-  | { readonly role: "tool"; readonly tool_call_id: string; readonly content: string };
+  | ChatWireToolMessage;
+
+function toChatContentPart(part: ContentPart): ChatContentPart {
+  switch (part.type) {
+    case "text":
+      return { type: "text", text: part.text };
+    case "image":
+      return { type: "image_url", image_url: { url: toDataUrl(part) } };
+    default: {
+      const _exhaustive: never = part;
+      return _exhaustive;
+    }
+  }
+}
+
+function toChatUserContent(content: string | readonly ContentPart[]): string | readonly ChatContentPart[] {
+  if (typeof content === "string" || messageImages(content).length === 0) {
+    return messageText(content);
+  }
+  return content.map(toChatContentPart);
+}
+
+interface AssistantTurnBuffer {
+  readonly textParts: string[];
+  readonly calls: ChatToolCall[];
+  readonly results: ChatWireToolMessage[];
+}
+
+function flushAssistantTurn(messages: ChatWireMessage[], turn: AssistantTurnBuffer): void {
+  const text = turn.textParts.join("\n");
+  if (turn.calls.length > 0) {
+    messages.push({
+      role: "assistant",
+      content: text.length > 0 ? text : null,
+      tool_calls: [...turn.calls],
+    });
+  } else if (text.length > 0) {
+    messages.push({ role: "assistant", content: text });
+  }
+  messages.push(...turn.results);
+  turn.textParts.length = 0;
+  turn.calls.length = 0;
+  turn.results.length = 0;
+}
+
+function appendChatItem(messages: ChatWireMessage[], turn: AssistantTurnBuffer, item: TranscriptItem): void {
+  switch (item.type) {
+    case "message":
+      if (item.role === "assistant") {
+        const text = messageText(item.content);
+        if (text.length > 0) {
+          turn.textParts.push(text);
+        }
+      } else {
+        flushAssistantTurn(messages, turn);
+        messages.push({ role: "user", content: toChatUserContent(item.content) });
+      }
+      break;
+    case "tool_call":
+      turn.calls.push({
+        id: item.callId,
+        type: "function",
+        function: { name: item.name, arguments: item.arguments },
+      });
+      break;
+    case "tool_result":
+      turn.results.push({ role: "tool", tool_call_id: item.callId, content: item.output });
+      break;
+    default: {
+      const _exhaustive: never = item;
+      return _exhaustive;
+    }
+  }
+}
 
 export function toChatMessages(systemPrompt: string, items: readonly TranscriptItem[]): readonly ChatWireMessage[] {
   const messages: ChatWireMessage[] = [{ role: "system", content: systemPrompt }];
-  let assistantText = "";
-  let assistantCalls: ChatToolCall[] = [];
-
-  const flushAssistant = (): void => {
-    if (assistantCalls.length > 0) {
-      messages.push({
-        role: "assistant",
-        content: assistantText.length > 0 ? assistantText : null,
-        tool_calls: assistantCalls,
-      });
-    } else if (assistantText.length > 0) {
-      messages.push({ role: "assistant", content: assistantText });
-    }
-    assistantText = "";
-    assistantCalls = [];
-  };
-
+  const turn: AssistantTurnBuffer = { textParts: [], calls: [], results: [] };
   for (const item of items) {
-    switch (item.type) {
-      case "message":
-        if (item.role === "assistant") {
-          if (assistantCalls.length > 0) {
-            flushAssistant();
-          }
-          const text = messageText(item.content);
-          assistantText = assistantText.length > 0 ? `${assistantText}\n${text}` : text;
-        } else {
-          flushAssistant();
-          const images = messageImages(item.content);
-          if (typeof item.content === "string" || images.length === 0) {
-            messages.push({ role: "user", content: messageText(item.content) });
-          } else {
-            const parts: ChatContentPart[] = [];
-            for (const part of item.content) {
-              switch (part.type) {
-                case "text":
-                  parts.push({ type: "text", text: part.text });
-                  break;
-                case "image":
-                  parts.push({ type: "image_url", image_url: { url: toDataUrl(part) } });
-                  break;
-                default: {
-                  const _exhaustive: never = part;
-                  return _exhaustive;
-                }
-              }
-            }
-            messages.push({ role: "user", content: parts });
-          }
-        }
-        break;
-      case "tool_call":
-        assistantCalls.push({
-          id: item.callId,
-          type: "function",
-          function: { name: item.name, arguments: item.arguments },
-        });
-        break;
-      case "tool_result":
-        flushAssistant();
-        messages.push({ role: "tool", tool_call_id: item.callId, content: item.output });
-        break;
-      default: {
-        const _exhaustive: never = item;
-        return _exhaustive;
-      }
-    }
+    appendChatItem(messages, turn, item);
   }
-  flushAssistant();
+  flushAssistantTurn(messages, turn);
   return messages;
 }
 
@@ -213,6 +223,47 @@ function buildResponse(
     return { type: "incomplete", items, usage };
   }
   return { type: "completed", items, usage };
+}
+
+interface PendingChatToolCall {
+  id: string;
+  name: string;
+  arguments: string;
+}
+
+function firstNonEmpty(current: string, incoming: string | null | undefined): string {
+  return current.length > 0 ? current : (incoming ?? "");
+}
+
+function mergeToolCallDelta(calls: Map<number, PendingChatToolCall>, delta: ChatStreamToolCallDelta): void {
+  const existing = calls.get(delta.index) ?? { id: "", name: "", arguments: "" };
+  calls.set(delta.index, {
+    id: firstNonEmpty(existing.id, delta.id),
+    name: firstNonEmpty(existing.name, delta.function?.name),
+    arguments: existing.arguments + (delta.function?.arguments ?? ""),
+  });
+}
+
+interface ChatStreamState {
+  text: string;
+  refusal: string;
+  finishReason: string | undefined;
+  readonly calls: Map<number, PendingChatToolCall>;
+}
+
+function applyStreamChoice(state: ChatStreamState, choice: ChatStreamChoice): void {
+  if (choice.delta?.content) {
+    state.text += choice.delta.content;
+  }
+  if (choice.delta?.refusal) {
+    state.refusal += choice.delta.refusal;
+  }
+  for (const call of choice.delta?.tool_calls ?? []) {
+    mergeToolCallDelta(state.calls, call);
+  }
+  if (choice.finish_reason !== undefined && choice.finish_reason !== null) {
+    state.finishReason = choice.finish_reason;
+  }
 }
 
 export async function callOpenAiChat(
@@ -262,11 +313,13 @@ export async function callOpenAiChat(
     );
   }
 
-  let text = "";
-  let refusal = "";
-  let finishReason: string | undefined;
+  const state: ChatStreamState = {
+    text: "",
+    refusal: "",
+    finishReason: undefined,
+    calls: new Map<number, PendingChatToolCall>(),
+  };
   let usage = emptyTokenUsage();
-  const calls = new Map<number, { id: string; name: string; arguments: string }>();
 
   for await (const event of payload.events) {
     if (event.data === "[DONE]") {
@@ -277,32 +330,16 @@ export async function callOpenAiChat(
       usage = toUsage(chunk.usage);
     }
     for (const choice of chunk.choices ?? []) {
-      if (choice.delta?.content) {
-        text += choice.delta.content;
-      }
-      if (choice.delta?.refusal) {
-        refusal += choice.delta.refusal;
-      }
-      for (const call of choice.delta?.tool_calls ?? []) {
-        const existing = calls.get(call.index) ?? { id: "", name: "", arguments: "" };
-        calls.set(call.index, {
-          id: existing.id + (call.id ?? ""),
-          name: existing.name + (call.function?.name ?? ""),
-          arguments: existing.arguments + (call.function?.arguments ?? ""),
-        });
-      }
-      if (choice.finish_reason !== undefined && choice.finish_reason !== null) {
-        finishReason = choice.finish_reason;
-      }
+      applyStreamChoice(state, choice);
     }
   }
 
-  const orderedCalls: ChatToolCall[] = [...calls.entries()]
+  const orderedCalls: ChatToolCall[] = [...state.calls.entries()]
     .sort(([left], [right]) => left - right)
     .map(([, call]) => ({
       id: call.id,
       type: "function",
       function: { name: call.name, arguments: call.arguments },
     }));
-  return buildResponse(text, refusal, orderedCalls, finishReason, usage);
+  return buildResponse(state.text, state.refusal, orderedCalls, state.finishReason, usage);
 }

@@ -174,6 +174,32 @@ describe("PreToolUse hook", () => {
     expect(unlisted.stdout).toBe("");
   });
 
+  it("warns on malformed config or stdin JSON while failing open and stays silent on missing config", async () => {
+    const badConfigHome = makeKimiHome();
+    writeFileSync(join(badConfigHome, "subzero.json"), "{broken config");
+    const configResult = await runHook(agentPayload({ prompt: "p", description: "d" }), {
+      KIMI_CODE_HOME: badConfigHome,
+    });
+    expect(configResult.code).toBe(0);
+    expect(configResult.stdout).toBe("");
+    expect(configResult.stderr).toContain("subzero.json");
+    expect(configResult.stderr).toMatch(/malformed JSON/i);
+
+    const goodHome = makeKimiHome({ routeAgent: true });
+    const stdinResult = await runHook("{not json", { KIMI_CODE_HOME: goodHome });
+    expect(stdinResult.code).toBe(0);
+    expect(stdinResult.stdout).toBe("");
+    expect(stdinResult.stderr).toMatch(/malformed stdin JSON/i);
+
+    const missingHome = join(makeKimiHome(), "does-not-exist");
+    const missingResult = await runHook(agentPayload({ prompt: "p", description: "d" }), {
+      KIMI_CODE_HOME: missingHome,
+    });
+    expect(missingResult.code).toBe(0);
+    expect(missingResult.stdout).toBe("");
+    expect(missingResult.stderr).toBe("");
+  });
+
   it("fails open with empty output on non-delegation tools, malformed JSON, and wrong events", async () => {
     const home = makeKimiHome({ routeAgent: true });
     for (const payload of [

@@ -16,16 +16,16 @@ The main agent keeps its full interactive toolset, while delegated subagents run
 | `kimi.plugin.json` | Plugin manifest declaring `agents`, `hooks`, and `mcpServers` |
 | `agents/freehand.md` | `freehand` subagent profile (`tools: [Bash]`) with the FreeHand prompt and handoff contract |
 | `hooks/pre-tool-use.mjs` | Zero-dependency `PreToolUse` hook that optionally rewrites `Agent` / `AgentSwarm` `subagent_type` to `freehand` |
-| `mcp.json` | Reference MCP stdio configuration wiring `subzero` to `@subzero/mcp/dist/cli.js` |
+| `dist/mcp-server.js` | Self-contained bundled MCP stdio server (no external `node_modules` required) |
+| `mcp.json` | Reference MCP stdio configuration wiring `subzero` to `./dist/mcp-server.js` |
 
 ## Prerequisites
 
-Build `@subzero/mcp` and install workspace dependencies first:
+Install workspace dependencies and build the plugin bundle first:
 
 ```bash
 pnpm install
-pnpm -C packages/core build
-pnpm -C packages/mcp build
+pnpm -C packages/kimi build
 ```
 
 Configure a model provider for the MCP server via environment variables (inherited by the stdio child process):
@@ -55,10 +55,10 @@ Verify the manifest and MCP server in `/plugins info subzero` and `/mcp`. The `d
 
 ### Option B: Manual MCP + agent setup
 
-1. Copy `mcpServers.subzero` from `mcp.json` into `~/.kimi-code/mcp.json` (or `$KIMI_CODE_HOME/mcp.json`), replacing `./node_modules/@subzero/mcp/dist/cli.js` with the absolute path printed by:
+1. Copy `mcpServers.subzero` from `mcp.json` into `~/.kimi-code/mcp.json` (or `$KIMI_CODE_HOME/mcp.json`), replacing `./dist/mcp-server.js` with the absolute path printed by:
 
    ```bash
-   node -e "console.log(require('node:path').join(require('node:path').dirname(require.resolve('@subzero/mcp/package.json')), 'dist/cli.js'))"
+   node -e "console.log(require('node:path').join(require('node:path').dirname(require.resolve('@subzero/kimi/package.json')), 'dist/mcp-server.js'))"
    ```
 
 2. Copy `agents/freehand.md` into `~/.kimi-code/agents/freehand.md`.

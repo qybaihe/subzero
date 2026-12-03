@@ -1,5 +1,5 @@
 import { ModelCallError } from "@subzero/core";
-import type { ModelRequest, ModelResponse, TokenUsage, TranscriptItem } from "@subzero/core";
+import type { ContentPart, ModelRequest, ModelResponse, TokenUsage, TranscriptItem } from "@subzero/core";
 import { z } from "zod";
 import { buildEndpoint } from "../config.js";
 import type { ResolvedModelConfig } from "../config.js";
@@ -59,9 +59,11 @@ const ResponsesStreamEventSchema = z.object({
   response: ResponsesResultSchema.optional(),
 });
 
+type ResponsesContentPart = z.infer<typeof ResponsesContentPartSchema>;
 type ResponsesOutputItem = z.infer<typeof ResponsesOutputItemSchema>;
 type ResponsesUsage = z.infer<typeof ResponsesUsageSchema>;
 type ResponsesResult = z.infer<typeof ResponsesResultSchema>;
+type ResponsesStreamEvent = z.infer<typeof ResponsesStreamEventSchema>;
 
 type ResponsesInputContent =
   | { readonly type: "input_text"; readonly text: string }
@@ -73,64 +75,62 @@ type ResponsesInputItem =
   | { readonly type: "function_call"; readonly call_id: string; readonly name: string; readonly arguments: string }
   | { readonly type: "function_call_output"; readonly call_id: string; readonly output: string };
 
+function toResponsesContentPart(part: ContentPart): ResponsesInputContent {
+  switch (part.type) {
+    case "text":
+      return { type: "input_text", text: part.text };
+    case "image":
+      return { type: "input_image", image_url: toDataUrl(part) };
+    default: {
+      const _exhaustive: never = part;
+      return _exhaustive;
+    }
+  }
+}
+
+function toResponsesUserContent(content: string | readonly ContentPart[]): readonly ResponsesInputContent[] {
+  if (typeof content === "string" || messageImages(content).length === 0) {
+    return [{ type: "input_text", text: messageText(content) }];
+  }
+  return content.map(toResponsesContentPart);
+}
+
+function toResponsesItem(item: TranscriptItem): ResponsesInputItem | undefined {
+  switch (item.type) {
+    case "message":
+      if (item.role === "assistant") {
+        const text = messageText(item.content);
+        return text.length > 0
+          ? { type: "message", role: "assistant", content: [{ type: "output_text", text }] }
+          : undefined;
+      }
+      return { type: "message", role: "user", content: toResponsesUserContent(item.content) };
+    case "tool_call":
+      return {
+        type: "function_call",
+        call_id: item.callId,
+        name: item.name,
+        arguments: item.arguments,
+      };
+    case "tool_result":
+      return {
+        type: "function_call_output",
+        call_id: item.callId,
+        output: item.output,
+      };
+    default: {
+      const _exhaustive: never = item;
+      return _exhaustive;
+    }
+  }
+}
+
 export function toResponsesInput(items: readonly TranscriptItem[]): readonly ResponsesInputItem[] {
   const input: ResponsesInputItem[] = [];
   for (const item of items) {
-    switch (item.type) {
-      case "message":
-        if (item.role === "assistant") {
-          const text = messageText(item.content);
-          if (text.length > 0) {
-            input.push({
-              type: "message",
-              role: "assistant",
-              content: [{ type: "output_text", text }],
-            });
-          }
-        } else if (typeof item.content === "string" || messageImages(item.content).length === 0) {
-          input.push({
-            type: "message",
-            role: "user",
-            content: [{ type: "input_text", text: messageText(item.content) }],
-          });
-        } else {
-          const content: ResponsesInputContent[] = [];
-          for (const part of item.content) {
-            switch (part.type) {
-              case "text":
-                content.push({ type: "input_text", text: part.text });
-                break;
-              case "image":
-                content.push({ type: "input_image", image_url: toDataUrl(part) });
-                break;
-              default: {
-                const _exhaustive: never = part;
-                return _exhaustive;
-              }
-            }
-          }
-          input.push({ type: "message", role: "user", content });
-        }
-        break;
-      case "tool_call":
-        input.push({
-          type: "function_call",
-          call_id: item.callId,
-          name: item.name,
-          arguments: item.arguments,
-        });
-        break;
-      case "tool_result":
-        input.push({
-          type: "function_call_output",
-          call_id: item.callId,
-          output: item.output,
-        });
-        break;
-      default: {
-        const _exhaustive: never = item;
-        return _exhaustive;
-      }
+    const converted = toResponsesItem(item);
+    if (converted !== undefined) {
+      input.push(converted);
     }
   }
   return input;
@@ -148,52 +148,96 @@ function toUsage(usage: ResponsesUsage | null | undefined): TokenUsage {
   };
 }
 
+interface ParsedOutputParts {
+  sawText: boolean;
+  refusal: string;
+}
+
+function appendMessagePart(parts: ParsedOutputParts, items: TranscriptItem[], part: ResponsesContentPart): void {
+  if (part.type === "output_text" && part.text !== undefined && part.text.length > 0) {
+    parts.sawText = true;
+    items.push({ type: "message", role: "assistant", content: part.text });
+  } else if (part.type === "refusal" && part.refusal !== undefined) {
+    parts.refusal += part.refusal;
+  }
+}
+
+function appendOutputItem(parts: ParsedOutputParts, items: TranscriptItem[], output: ResponsesOutputItem): void {
+  switch (output.type) {
+    case "message":
+      for (const part of output.content ?? []) {
+        appendMessagePart(parts, items, part);
+      }
+      break;
+    case "function_call":
+      if (output.call_id !== undefined && output.name !== undefined) {
+        items.push({
+          type: "tool_call",
+          callId: output.call_id,
+          name: output.name,
+          arguments: output.arguments ?? "",
+        });
+      }
+      break;
+    default:
+      break;
+  }
+}
+
 function toModelResponse(result: ResponsesResult, fallbackText: string): ModelResponse {
   if (result.status === "failed") {
     throw new ModelCallError(`openai-responses failed: ${result.error?.message ?? "unknown error"}`);
   }
 
   const items: TranscriptItem[] = [];
-  let refusal = "";
-  let sawText = false;
+  const parts: ParsedOutputParts = { sawText: false, refusal: "" };
   for (const output of result.output) {
-    switch (output.type) {
-      case "message":
-        for (const part of output.content ?? []) {
-          if (part.type === "output_text" && part.text !== undefined && part.text.length > 0) {
-            sawText = true;
-            items.push({ type: "message", role: "assistant", content: part.text });
-          } else if (part.type === "refusal" && part.refusal !== undefined) {
-            refusal += part.refusal;
-          }
-        }
-        break;
-      case "function_call":
-        if (output.call_id !== undefined && output.name !== undefined) {
-          items.push({
-            type: "tool_call",
-            callId: output.call_id,
-            name: output.name,
-            arguments: output.arguments ?? "",
-          });
-        }
-        break;
-      default:
-        break;
-    }
+    appendOutputItem(parts, items, output);
   }
-  if (!sawText && fallbackText.length > 0) {
+  if (!parts.sawText && fallbackText.length > 0) {
     items.unshift({ type: "message", role: "assistant", content: fallbackText });
   }
 
   const usage = toUsage(result.usage);
-  if (refusal.length > 0) {
-    return { type: "refusal", reason: refusal, items, usage };
+  if (parts.refusal.length > 0) {
+    return { type: "refusal", reason: parts.refusal, items, usage };
   }
   if (result.status === "incomplete") {
     return { type: "incomplete", items, usage };
   }
   return { type: "completed", items, usage };
+}
+
+interface ResponsesStreamState {
+  finalResponse: ResponsesResult | undefined;
+  streamedText: string;
+  streamedRefusal: string;
+  readonly doneItems: ResponsesOutputItem[];
+}
+
+function applyStreamEvent(state: ResponsesStreamState, event: ResponsesStreamEvent): void {
+  switch (event.type) {
+    case "response.output_text.delta":
+      state.streamedText += event.delta ?? "";
+      break;
+    case "response.refusal.delta":
+      state.streamedRefusal += event.delta ?? "";
+      break;
+    case "response.output_item.done":
+      if (event.item !== undefined) {
+        state.doneItems.push(event.item);
+      }
+      break;
+    case "response.completed":
+    case "response.incomplete":
+    case "response.failed":
+      if (event.response !== undefined) {
+        state.finalResponse = event.response;
+      }
+      break;
+    default:
+      break;
+  }
 }
 
 export async function callOpenAiResponses(
@@ -233,51 +277,31 @@ export async function callOpenAiResponses(
     return toModelResponse(parsed, "");
   }
 
-  let finalResponse: ResponsesResult | undefined;
-  let streamedText = "";
-  let streamedRefusal = "";
-  const doneItems: ResponsesOutputItem[] = [];
+  const state: ResponsesStreamState = {
+    finalResponse: undefined,
+    streamedText: "",
+    streamedRefusal: "",
+    doneItems: [],
+  };
 
   for await (const event of payload.events) {
     if (event.data === "[DONE]") {
       continue;
     }
-    const parsed = parseSseJson(ResponsesStreamEventSchema, event.data, "openai-responses");
-    switch (parsed.type) {
-      case "response.output_text.delta":
-        streamedText += parsed.delta ?? "";
-        break;
-      case "response.refusal.delta":
-        streamedRefusal += parsed.delta ?? "";
-        break;
-      case "response.output_item.done":
-        if (parsed.item !== undefined) {
-          doneItems.push(parsed.item);
-        }
-        break;
-      case "response.completed":
-      case "response.incomplete":
-      case "response.failed":
-        if (parsed.response !== undefined) {
-          finalResponse = parsed.response;
-        }
-        break;
-      default:
-        break;
-    }
+    applyStreamEvent(state, parseSseJson(ResponsesStreamEventSchema, event.data, "openai-responses"));
   }
 
-  const fallbackText = streamedText + streamedRefusal;
-  if (finalResponse !== undefined) {
-    if (streamedRefusal.length > 0 && finalResponse.status === "completed") {
+  const fallbackText = state.streamedText + state.streamedRefusal;
+  if (state.finalResponse !== undefined) {
+    if (state.streamedRefusal.length > 0 && state.finalResponse.status === "completed") {
       return {
         type: "refusal",
-        reason: streamedRefusal,
-        items: [{ type: "message", role: "assistant", content: streamedRefusal }],
-        usage: toUsage(finalResponse.usage),
+        reason: state.streamedRefusal,
+        items: [{ type: "message", role: "assistant", content: state.streamedRefusal }],
+        usage: toUsage(state.finalResponse.usage),
       };
     }
-    return toModelResponse(finalResponse, fallbackText);
+    return toModelResponse(state.finalResponse, fallbackText);
   }
-  return toModelResponse({ status: "completed", output: doneItems }, fallbackText);
+  return toModelResponse({ status: "completed", output: state.doneItems }, fallbackText);
 }

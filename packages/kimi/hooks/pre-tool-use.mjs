@@ -40,15 +40,40 @@ function parseBooleanFlag(raw) {
   return undefined;
 }
 
+function isErrnoWithCode(error, code) {
+  return error instanceof Error && "code" in error && error.code === code;
+}
+
+function errorMessage(error) {
+  return error instanceof Error ? error.message : String(error);
+}
+
+function warn(message) {
+  process.stderr.write(`subzero-kimi hook: ${message}\n`);
+}
+
 function readUserConfig(env) {
   const home = optionalString(env.KIMI_CODE_HOME) ?? join(homedir(), ".kimi-code");
+  const configPath = join(home, "subzero.json");
+  let raw;
+  try {
+    raw = readFileSync(configPath, "utf8");
+  } catch (error) {
+    if (isErrnoWithCode(error, "ENOENT")) {
+      return undefined;
+    }
+    warn(`unable to read ${configPath}: ${errorMessage(error)}`);
+    return undefined;
+  }
   let decoded;
   try {
-    decoded = JSON.parse(readFileSync(join(home, "subzero.json"), "utf8"));
-  } catch {
+    decoded = JSON.parse(raw);
+  } catch (error) {
+    warn(`ignoring malformed JSON in ${configPath}: ${errorMessage(error)}`);
     return undefined;
   }
   if (!isRecord(decoded)) {
+    warn(`ignoring non-object config in ${configPath}`);
     return undefined;
   }
   const targetAgent = optionalString(decoded.targetAgent)?.trim();
@@ -132,7 +157,8 @@ function parsePayload(raw) {
   let decoded;
   try {
     decoded = JSON.parse(raw);
-  } catch {
+  } catch (error) {
+    warn(`ignoring malformed stdin JSON: ${errorMessage(error)}`);
     return undefined;
   }
   if (!isRecord(decoded)) {
@@ -171,14 +197,25 @@ export function evaluateHook(raw, env = process.env) {
 function readStdin() {
   return new Promise((resolve) => {
     let data = "";
+    let truncated = false;
     process.stdin.setEncoding("utf8");
     process.stdin.on("data", (chunk) => {
       if (data.length < MAX_STDIN_BYTES) {
         data += chunk;
+      } else {
+        truncated = true;
       }
     });
-    process.stdin.on("end", () => resolve(data));
-    process.stdin.on("error", () => resolve(""));
+    process.stdin.on("end", () => {
+      if (truncated) {
+        warn(`stdin payload exceeded ${MAX_STDIN_BYTES} bytes`);
+      }
+      resolve(data);
+    });
+    process.stdin.on("error", (error) => {
+      warn(`failed to read stdin: ${errorMessage(error)}`);
+      resolve("");
+    });
   });
 }
 
@@ -190,7 +227,8 @@ if (invokedPath !== undefined && import.meta.url === pathToFileURL(resolve(invok
     if (result !== undefined) {
       process.stdout.write(`${JSON.stringify(result)}\n`);
     }
-  } catch {
+  } catch (error) {
+    warn(`hook evaluation failed: ${errorMessage(error)}`);
     process.exitCode = 0;
   }
 }

@@ -1,5 +1,5 @@
 import { ModelCallError } from "@subzero/core";
-import type { ModelRequest, ModelResponse, TokenUsage, TranscriptItem } from "@subzero/core";
+import type { ContentPart, ModelRequest, ModelResponse, TokenUsage, TranscriptItem } from "@subzero/core";
 import { z } from "zod";
 import { buildEndpoint } from "../config.js";
 import type { ResolvedModelConfig } from "../config.js";
@@ -37,6 +37,13 @@ const AnthropicMessageResponseSchema = z.object({
   usage: AnthropicUsageSchema.optional(),
 });
 
+const AnthropicDeltaSchema = z.object({
+  type: z.string().optional(),
+  text: z.string().optional(),
+  partial_json: z.string().optional(),
+  stop_reason: z.string().nullable().optional(),
+});
+
 const AnthropicStreamEventSchema = z.object({
   type: z.string(),
   index: z.number().int().nonnegative().optional(),
@@ -46,14 +53,7 @@ const AnthropicStreamEventSchema = z.object({
     })
     .optional(),
   content_block: AnthropicBlockSchema.optional(),
-  delta: z
-    .object({
-      type: z.string().optional(),
-      text: z.string().optional(),
-      partial_json: z.string().optional(),
-      stop_reason: z.string().nullable().optional(),
-    })
-    .optional(),
+  delta: AnthropicDeltaSchema.optional(),
   usage: AnthropicUsageSchema.optional(),
   error: z
     .object({
@@ -64,6 +64,8 @@ const AnthropicStreamEventSchema = z.object({
 
 type AnthropicUsage = z.infer<typeof AnthropicUsageSchema>;
 type AnthropicBlock = z.infer<typeof AnthropicBlockSchema>;
+type AnthropicDelta = z.infer<typeof AnthropicDeltaSchema>;
+type AnthropicStreamEvent = z.infer<typeof AnthropicStreamEventSchema>;
 
 type AnthropicUserPart =
   | { readonly type: "text"; readonly text: string }
@@ -90,91 +92,105 @@ type AnthropicWireMessage =
   | { readonly role: "user"; readonly content: string | readonly AnthropicUserPart[] }
   | { readonly role: "assistant"; readonly content: string | readonly AnthropicAssistantPart[] };
 
+function toAnthropicUserPart(part: ContentPart): AnthropicUserPart {
+  switch (part.type) {
+    case "text":
+      return { type: "text", text: part.text };
+    case "image":
+      return {
+        type: "image",
+        source: { type: "base64", media_type: part.mimeType, data: part.dataBase64 },
+      };
+    default: {
+      const _exhaustive: never = part;
+      return _exhaustive;
+    }
+  }
+}
+
+function asUserParts(content: string | readonly AnthropicUserPart[]): AnthropicUserPart[] {
+  if (typeof content === "string") {
+    return content.length > 0 ? [{ type: "text", text: content }] : [];
+  }
+  return [...content];
+}
+
+function pushUserParts(messages: AnthropicWireMessage[], parts: readonly AnthropicUserPart[]): void {
+  if (parts.length === 0) {
+    return;
+  }
+  const last = messages.at(-1);
+  if (last !== undefined && last.role === "user") {
+    messages[messages.length - 1] = { role: "user", content: [...asUserParts(last.content), ...parts] };
+  } else {
+    messages.push({ role: "user", content: [...parts] });
+  }
+}
+
+function pushUserText(messages: AnthropicWireMessage[], text: string): void {
+  if (text.length === 0) {
+    return;
+  }
+  const last = messages.at(-1);
+  if (last !== undefined && last.role === "user" && typeof last.content === "string") {
+    messages[messages.length - 1] = { role: "user", content: `${last.content}\n${text}` };
+    return;
+  }
+  if (last !== undefined && last.role === "user") {
+    pushUserParts(messages, [{ type: "text", text }]);
+    return;
+  }
+  messages.push({ role: "user", content: text });
+}
+
+function pushAssistantParts(messages: AnthropicWireMessage[], parts: readonly AnthropicAssistantPart[]): void {
+  if (parts.length === 0) {
+    return;
+  }
+  const last = messages.at(-1);
+  if (last !== undefined && last.role === "assistant" && Array.isArray(last.content)) {
+    messages[messages.length - 1] = { role: "assistant", content: [...last.content, ...parts] };
+  } else {
+    messages.push({ role: "assistant", content: [...parts] });
+  }
+}
+
+function appendAnthropicItem(messages: AnthropicWireMessage[], item: TranscriptItem): void {
+  switch (item.type) {
+    case "message":
+      if (item.role === "assistant") {
+        const text = messageText(item.content);
+        pushAssistantParts(messages, text.length > 0 ? [{ type: "text", text }] : []);
+      } else if (typeof item.content === "string" || messageImages(item.content).length === 0) {
+        pushUserText(messages, messageText(item.content));
+      } else {
+        pushUserParts(messages, item.content.map(toAnthropicUserPart));
+      }
+      break;
+    case "tool_call":
+      pushAssistantParts(messages, [
+        {
+          type: "tool_use",
+          id: item.callId,
+          name: item.name,
+          input: parseToolInput(item.arguments),
+        },
+      ]);
+      break;
+    case "tool_result":
+      pushUserParts(messages, [{ type: "tool_result", tool_use_id: item.callId, content: item.output }]);
+      break;
+    default: {
+      const _exhaustive: never = item;
+      return _exhaustive;
+    }
+  }
+}
+
 export function toAnthropicMessages(items: readonly TranscriptItem[]): readonly AnthropicWireMessage[] {
   const messages: AnthropicWireMessage[] = [];
-
-  const pushUserParts = (parts: readonly AnthropicUserPart[]): void => {
-    if (parts.length === 0) {
-      return;
-    }
-    const last = messages.at(-1);
-    if (last !== undefined && last.role === "user" && Array.isArray(last.content)) {
-      messages[messages.length - 1] = { role: "user", content: [...last.content, ...parts] };
-    } else {
-      messages.push({ role: "user", content: parts });
-    }
-  };
-
-  const pushAssistantParts = (parts: readonly AnthropicAssistantPart[]): void => {
-    if (parts.length === 0) {
-      return;
-    }
-    const last = messages.at(-1);
-    if (last !== undefined && last.role === "assistant" && Array.isArray(last.content)) {
-      messages[messages.length - 1] = { role: "assistant", content: [...last.content, ...parts] };
-    } else {
-      messages.push({ role: "assistant", content: parts });
-    }
-  };
-
   for (const item of items) {
-    switch (item.type) {
-      case "message":
-        if (item.role === "assistant") {
-          const text = messageText(item.content);
-          pushAssistantParts(text.length > 0 ? [{ type: "text", text }] : []);
-        } else if (typeof item.content === "string" || messageImages(item.content).length === 0) {
-          const text = messageText(item.content);
-          const last = messages.at(-1);
-          if (text.length > 0) {
-            if (last !== undefined && last.role === "user" && Array.isArray(last.content)) {
-              pushUserParts([{ type: "text", text }]);
-            } else if (last !== undefined && last.role === "user") {
-              messages[messages.length - 1] = { role: "user", content: `${last.content}\n${text}` };
-            } else {
-              messages.push({ role: "user", content: text });
-            }
-          }
-        } else {
-          const parts: AnthropicUserPart[] = [];
-          for (const part of item.content) {
-            switch (part.type) {
-              case "text":
-                parts.push({ type: "text", text: part.text });
-                break;
-              case "image":
-                parts.push({
-                  type: "image",
-                  source: { type: "base64", media_type: part.mimeType, data: part.dataBase64 },
-                });
-                break;
-              default: {
-                const _exhaustive: never = part;
-                return _exhaustive;
-              }
-            }
-          }
-          pushUserParts(parts);
-        }
-        break;
-      case "tool_call":
-        pushAssistantParts([
-          {
-            type: "tool_use",
-            id: item.callId,
-            name: item.name,
-            input: parseToolInput(item.arguments),
-          },
-        ]);
-        break;
-      case "tool_result":
-        pushUserParts([{ type: "tool_result", tool_use_id: item.callId, content: item.output }]);
-        break;
-      default: {
-        const _exhaustive: never = item;
-        return _exhaustive;
-      }
-    }
+    appendAnthropicItem(messages, item);
   }
   return messages;
 }
@@ -193,6 +209,26 @@ function toUsage(usage: AnthropicUsage | undefined): TokenUsage {
   };
 }
 
+function blockToTranscriptItem(block: AnthropicBlock): TranscriptItem | undefined {
+  switch (block.type) {
+    case "text":
+      return block.text !== undefined && block.text.length > 0
+        ? { type: "message", role: "assistant", content: block.text }
+        : undefined;
+    case "tool_use":
+      return block.id !== undefined && block.name !== undefined
+        ? {
+            type: "tool_call",
+            callId: block.id,
+            name: block.name,
+            arguments: JSON.stringify(block.input ?? {}),
+          }
+        : undefined;
+    default:
+      return undefined;
+  }
+}
+
 function blocksToResponse(
   blocks: readonly AnthropicBlock[],
   stopReason: string | undefined,
@@ -201,27 +237,13 @@ function blocksToResponse(
   const items: TranscriptItem[] = [];
   let refusal = "";
   for (const block of blocks) {
-    switch (block.type) {
-      case "text":
-        if (block.text !== undefined && block.text.length > 0) {
-          items.push({ type: "message", role: "assistant", content: block.text });
-        }
-        break;
-      case "tool_use":
-        if (block.id !== undefined && block.name !== undefined) {
-          items.push({
-            type: "tool_call",
-            callId: block.id,
-            name: block.name,
-            arguments: JSON.stringify(block.input ?? {}),
-          });
-        }
-        break;
-      case "refusal":
-        refusal += block.text ?? "";
-        break;
-      default:
-        break;
+    if (block.type === "refusal") {
+      refusal += block.text ?? "";
+      continue;
+    }
+    const item = blockToTranscriptItem(block);
+    if (item !== undefined) {
+      items.push(item);
     }
   }
   if (stopReason === "refusal" || refusal.length > 0) {
@@ -243,21 +265,75 @@ type PendingBlock =
   | { kind: "tool_use"; id: string; name: string; json: string }
   | { kind: "other" };
 
+function startPendingBlock(block: AnthropicBlock): PendingBlock {
+  if (block.type === "text") {
+    return { kind: "text", text: block.text ?? "" };
+  }
+  if (block.type === "tool_use") {
+    return { kind: "tool_use", id: block.id ?? "", name: block.name ?? "", json: "" };
+  }
+  return { kind: "other" };
+}
+
+function applyContentDelta(current: PendingBlock | undefined, delta: AnthropicDelta | undefined): void {
+  if (current?.kind === "text" && delta?.type === "text_delta") {
+    current.text += delta.text ?? "";
+  } else if (current?.kind === "tool_use" && delta?.type === "input_json_delta") {
+    current.json += delta.partial_json ?? "";
+  }
+}
+
+function mergeStreamUsage(current: TokenUsage, usage: AnthropicUsage): TokenUsage {
+  return {
+    inputTokens: current.inputTokens + usage.input_tokens,
+    cachedInputTokens: current.cachedInputTokens + (usage.cache_read_input_tokens ?? 0),
+    cacheWriteTokens: current.cacheWriteTokens + (usage.cache_creation_input_tokens ?? 0),
+    outputTokens: usage.output_tokens,
+  };
+}
+
+interface AnthropicStreamState {
+  readonly pending: Map<number, PendingBlock>;
+  stopReason: string | undefined;
+  usage: TokenUsage;
+}
+
+function applyStreamEvent(state: AnthropicStreamState, event: AnthropicStreamEvent): void {
+  switch (event.type) {
+    case "message_start":
+      state.usage = toUsage(event.message?.usage);
+      break;
+    case "content_block_start":
+      if (event.index !== undefined && event.content_block !== undefined) {
+        state.pending.set(event.index, startPendingBlock(event.content_block));
+      }
+      break;
+    case "content_block_delta":
+      if (event.index !== undefined) {
+        applyContentDelta(state.pending.get(event.index), event.delta);
+      }
+      break;
+    case "message_delta":
+      if (event.delta?.stop_reason !== undefined && event.delta.stop_reason !== null) {
+        state.stopReason = event.delta.stop_reason;
+      }
+      if (event.usage !== undefined) {
+        state.usage = mergeStreamUsage(state.usage, event.usage);
+      }
+      break;
+    case "error":
+      throw new ModelCallError(`anthropic stream error: ${event.error?.message ?? "unknown error"}`);
+    default:
+      break;
+  }
+}
+
 function pendingToBlock(block: PendingBlock): AnthropicBlock | undefined {
   switch (block.kind) {
     case "text":
       return { type: "text", text: block.text };
-    case "tool_use": {
-      let input: unknown = {};
-      if (block.json.trim().length > 0) {
-        try {
-          input = JSON.parse(block.json);
-        } catch {
-          input = {};
-        }
-      }
-      return { type: "tool_use", id: block.id, name: block.name, input };
-    }
+    case "tool_use":
+      return { type: "tool_use", id: block.id, name: block.name, input: parseToolInput(block.json) };
     case "other":
       return undefined;
     default: {
@@ -303,69 +379,22 @@ export async function callAnthropic(
     return blocksToResponse(parsed.content, parsed.stop_reason ?? undefined, toUsage(parsed.usage));
   }
 
-  const pending = new Map<number, PendingBlock>();
-  let stopReason: string | undefined;
-  let usage = emptyTokenUsage();
+  const state: AnthropicStreamState = {
+    pending: new Map<number, PendingBlock>(),
+    stopReason: undefined,
+    usage: emptyTokenUsage(),
+  };
 
   for await (const event of payload.events) {
-    const parsed = parseSseJson(AnthropicStreamEventSchema, event.data, "anthropic");
-    switch (parsed.type) {
-      case "message_start":
-        usage = toUsage(parsed.message?.usage);
-        break;
-      case "content_block_start":
-        if (parsed.index !== undefined && parsed.content_block !== undefined) {
-          const block = parsed.content_block;
-          if (block.type === "text") {
-            pending.set(parsed.index, { kind: "text", text: block.text ?? "" });
-          } else if (block.type === "tool_use") {
-            pending.set(parsed.index, {
-              kind: "tool_use",
-              id: block.id ?? "",
-              name: block.name ?? "",
-              json: "",
-            });
-          } else {
-            pending.set(parsed.index, { kind: "other" });
-          }
-        }
-        break;
-      case "content_block_delta":
-        if (parsed.index !== undefined) {
-          const current = pending.get(parsed.index);
-          if (current?.kind === "text" && parsed.delta?.type === "text_delta") {
-            current.text += parsed.delta.text ?? "";
-          } else if (current?.kind === "tool_use" && parsed.delta?.type === "input_json_delta") {
-            current.json += parsed.delta.partial_json ?? "";
-          }
-        }
-        break;
-      case "message_delta":
-        if (parsed.delta?.stop_reason !== undefined && parsed.delta.stop_reason !== null) {
-          stopReason = parsed.delta.stop_reason;
-        }
-        if (parsed.usage !== undefined) {
-          usage = {
-            inputTokens: usage.inputTokens + (parsed.usage.input_tokens ?? 0),
-            cachedInputTokens: usage.cachedInputTokens + (parsed.usage.cache_read_input_tokens ?? 0),
-            cacheWriteTokens: usage.cacheWriteTokens + (parsed.usage.cache_creation_input_tokens ?? 0),
-            outputTokens: parsed.usage.output_tokens,
-          };
-        }
-        break;
-      case "error":
-        throw new ModelCallError(`anthropic stream error: ${parsed.error?.message ?? "unknown error"}`);
-      default:
-        break;
-    }
+    applyStreamEvent(state, parseSseJson(AnthropicStreamEventSchema, event.data, "anthropic"));
   }
 
   const blocks: AnthropicBlock[] = [];
-  for (const [, block] of [...pending.entries()].sort(([left], [right]) => left - right)) {
+  for (const [, block] of [...state.pending.entries()].sort(([left], [right]) => left - right)) {
     const converted = pendingToBlock(block);
     if (converted !== undefined) {
       blocks.push(converted);
     }
   }
-  return blocksToResponse(blocks, stopReason, usage);
+  return blocksToResponse(blocks, state.stopReason, state.usage);
 }

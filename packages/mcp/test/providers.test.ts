@@ -117,6 +117,38 @@ describe("providers", () => {
     ]);
   });
 
+  it("keeps OpenAI Chat assistant tool_calls adjacent to tool results when edited text follows a tool_call", () => {
+    const edited: TranscriptItem[] = [
+      { type: "message", role: "user", content: "check" },
+      { type: "tool_call", callId: "toolu_1", name: "bash", arguments: '{"command":"ls","description":"ls"}' },
+      { type: "message", role: "assistant", content: "I will check" },
+      { type: "tool_result", callId: "toolu_1", output: "file.txt" },
+    ];
+    const messages = toChatMessages("sys", edited);
+    expect(messages.map((message) => message.role)).toEqual(["system", "user", "assistant", "tool"]);
+    expect(messages[2]).toEqual({
+      role: "assistant",
+      content: "I will check",
+      tool_calls: [
+        { id: "toolu_1", type: "function", function: { name: "bash", arguments: '{"command":"ls","description":"ls"}' } },
+      ],
+    });
+  });
+
+  it("groups interleaved tool results and assistant text into one OpenAI Chat tool turn", () => {
+    const edited: TranscriptItem[] = [
+      { type: "message", role: "user", content: "run both" },
+      { type: "tool_call", callId: "c1", name: "bash", arguments: "{}" },
+      { type: "tool_call", callId: "c2", name: "bash", arguments: "{}" },
+      { type: "tool_result", callId: "c1", output: "one" },
+      { type: "message", role: "assistant", content: "halfway" },
+      { type: "tool_result", callId: "c2", output: "two" },
+    ];
+    const messages = toChatMessages("sys", edited);
+    expect(messages.map((message) => message.role)).toEqual(["system", "user", "assistant", "tool", "tool"]);
+    expect(messages[2]).toMatchObject({ role: "assistant", content: "halfway" });
+  });
+
   it("parses non-streaming OpenAI Chat JSON responses", async () => {
     const mock = await startServer((_req, res) => {
       res.setHeader("content-type", "application/json");
@@ -180,6 +212,36 @@ describe("providers", () => {
       { type: "tool_call", callId: "c1", name: "bash", arguments: '{"command":"ls","description":"ls"}' },
     ]);
     expect(response.usage.inputTokens).toBe(50);
+  });
+
+  it("accepts null OpenAI Chat SSE tool-call id/name and never concatenates repeated ids or names", async () => {
+    const mock = await startServer((_req, res) => {
+      res.writeHead(200, { "content-type": "text/event-stream" });
+      const chunks = [
+        { choices: [{ delta: { tool_calls: [{ index: 0, id: "call_1", function: { name: "bash", arguments: "" } }] } }] },
+        { choices: [{ delta: { tool_calls: [{ index: 0, id: null, function: { name: null, arguments: "{}" } }] } }] },
+        { choices: [{ delta: { tool_calls: [{ index: 0, id: "call_1", function: { name: "bash", arguments: "" } }] } }] },
+        { choices: [{ delta: { tool_calls: [{ index: 1, id: null, function: null }] } }] },
+        { choices: [{ delta: { tool_calls: [{ index: 1, id: "call_2", function: { name: "bash", arguments: "{}" } }] } }] },
+        { choices: [{ delta: {}, finish_reason: "tool_calls" }] },
+      ];
+      for (const chunk of chunks) {
+        res.write(`data: ${JSON.stringify(chunk)}\n\n`);
+      }
+      res.write("data: [DONE]\n\n");
+      res.end();
+    });
+    const response = await callOpenAiChat(configFor(mock.baseUrl, "openai-chat", true), {
+      systemPrompt: "sys",
+      items: [{ type: "message", role: "user", content: "hi" }],
+      tools: [BASH_TOOL_SCHEMA],
+      signal: new AbortController().signal,
+    });
+    expect(response.type).toBe("completed");
+    expect(response.items).toEqual([
+      { type: "tool_call", callId: "call_1", name: "bash", arguments: "{}" },
+      { type: "tool_call", callId: "call_2", name: "bash", arguments: "{}" },
+    ]);
   });
 
   it("throws ModelCallError with status and body on non-2xx responses", async () => {
@@ -264,6 +326,28 @@ describe("providers", () => {
           { type: "tool_result", tool_use_id: "call_1", content: "file.txt\n[exit 0, 0.0s]" },
           { type: "text", text: "look at screenshot" },
           { type: "image", source: { type: "base64", media_type: "image/png", data: "aGVsbG8=" } },
+        ],
+      },
+    ]);
+  });
+
+  it("merges consecutive Anthropic user text and image messages into a single user message", () => {
+    const messages = toAnthropicMessages([
+      { type: "message", role: "user", content: "text" },
+      {
+        type: "message",
+        role: "user",
+        content: [{ type: "image", mimeType: "image/png", dataBase64: "aGVsbG8=" }],
+      },
+      { type: "message", role: "user", content: "after image" },
+    ]);
+    expect(messages).toEqual([
+      {
+        role: "user",
+        content: [
+          { type: "text", text: "text" },
+          { type: "image", source: { type: "base64", media_type: "image/png", data: "aGVsbG8=" } },
+          { type: "text", text: "after image" },
         ],
       },
     ]);

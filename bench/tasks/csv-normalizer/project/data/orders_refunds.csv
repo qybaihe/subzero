@@ -1,0 +1,7 @@
+order_id,customer,order_date,amount,updated_at
+ORD-1009,Indigo Design,11/07/2026,"($1,200.00)",2026-11-08T15:30:00Z
+ORD-1013,Maple & Main,10 Nov 2026,-19.99,2026-11-10T11:11:00Z
+ORD-1014,"Nimbus, S.A.",11/10/2026,$450.00,2026-11-10T16:20:00Z
+ORD-1015,Orchid Works,2026-11-11,100.50,2026-11-11 10:10:00
+ORD-1016,Pine & Peak,11 Nov 2026,(7.50),2026-11-12T08:00:00Z
+ORD-1017,Quartz Analytics,12 Nov 2026,"$2,750.00",2026-11-12T14:25:00Z

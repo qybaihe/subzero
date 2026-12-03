@@ -1,0 +1,10 @@
+{
+  "name": "async-pool",
+  "version": "0.4.1",
+  "private": true,
+  "type": "module",
+  "description": "Concurrency-limited async worker pool with retries and cancellation",
+  "scripts": {
+    "test": "node --test"
+  }
+}

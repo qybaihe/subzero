@@ -1,0 +1,10 @@
+{
+  "name": "arith-parser",
+  "version": "1.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Small dependency-free arithmetic expression parser",
+  "scripts": {
+    "test": "node --test"
+  }
+}

@@ -1,0 +1,7 @@
+order_id,customer,order_date,amount,updated_at
+ORD-1003,"Chen & Sons",2026-11-03,80.00,2026-11-04T09:05:00Z
+ORD-1005,Éclair Patisserie,05 Nov 2026,(45.00),2026-11-05 10:30:00
+ORD-1006,"Fjord Logistics, Ltd.",2026-11-05,999.99,2026-11-05T22:10:00Z
+ORD-1007,Greenfield Labs,11/06/2026,"1,500.00",2026-11-06T12:00:00Z
+ORD-1008,Harbor & Co.,07 Nov 2026,72.50,2026-11-07 09:12:00
+ORD-1014,"Nimbus, S.A.",2026-11-10,400.00,2026-11-10T09:00:00Z

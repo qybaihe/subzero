@@ -1,0 +1,7 @@
+{
+  "name": "acme-edge-services",
+  "version": "3.8.2",
+  "private": true,
+  "type": "module",
+  "description": "Configuration and runtime settings for edge API services"
+}

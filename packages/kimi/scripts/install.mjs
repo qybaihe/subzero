@@ -1,11 +1,17 @@
 #!/usr/bin/env node
 import { randomUUID } from "node:crypto";
-import { cp, mkdir, mkdtemp, readFile, realpath, rename, rm, writeFile } from "node:fs/promises";
+import { closeSync, mkdirSync, openSync, readFileSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { cp, lstat, mkdir, mkdtemp, readFile, readlink, realpath, rename, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const PLUGIN_ID = "subzero";
+const LOCK_FILE = `.${PLUGIN_ID}-install.lock`;
+const LOCK_RETRY_MS = 50;
+const LOCK_TIMEOUT_MS = 30000;
+const INCOMPLETE_LOCK_GRACE_MS = 5000;
 const COPY_ENTRIES = [
   "kimi.plugin.json",
   "mcp.json",
@@ -91,16 +97,121 @@ async function readJsonFile(path, fallback) {
   return decoded;
 }
 
+async function resolveWriteTarget(path) {
+  let stats;
+  try {
+    stats = await lstat(path);
+  } catch (error) {
+    if (isErrnoWithCode(error, "ENOENT")) {
+      return path;
+    }
+    throw error;
+  }
+  if (!stats.isSymbolicLink()) {
+    return path;
+  }
+  const targetPath = resolve(await realpath(dirname(path)), await readlink(path));
+  try {
+    return await realpath(targetPath);
+  } catch (error) {
+    if (!isErrnoWithCode(error, "ENOENT")) {
+      throw error;
+    }
+    return targetPath;
+  }
+}
+
 async function writeJsonAtomic(path, value) {
-  await mkdir(dirname(path), { recursive: true });
-  const tempPath = join(dirname(path), `.${PLUGIN_ID}-${process.pid}-${randomUUID()}.tmp`);
+  const targetPath = await resolveWriteTarget(path);
+  await mkdir(dirname(targetPath), { recursive: true });
+  const tempPath = join(dirname(targetPath), `.${PLUGIN_ID}-${process.pid}-${randomUUID()}.tmp`);
   try {
     await writeFile(tempPath, `${JSON.stringify(value, null, 2)}\n`, "utf8");
-    await rename(tempPath, path);
+    await rename(tempPath, targetPath);
   } catch (error) {
     await rm(tempPath, { force: true }).catch(() => {});
     throw error;
   }
+}
+
+function isProcessAlive(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return isErrnoWithCode(error, "EPERM");
+  }
+}
+
+function unlinkIfExists(path) {
+  try {
+    unlinkSync(path);
+  } catch (error) {
+    if (!isErrnoWithCode(error, "ENOENT")) {
+      throw error;
+    }
+  }
+}
+
+function isStaleLock(lockPath) {
+  let raw;
+  try {
+    raw = readFileSync(lockPath, "utf8").trim();
+  } catch (error) {
+    if (isErrnoWithCode(error, "ENOENT")) {
+      return false;
+    }
+    throw error;
+  }
+  const pid = Number(raw);
+  if (Number.isInteger(pid) && pid > 0) {
+    return !isProcessAlive(pid);
+  }
+  try {
+    return Date.now() - statSync(lockPath).mtimeMs >= INCOMPLETE_LOCK_GRACE_MS;
+  } catch (error) {
+    if (isErrnoWithCode(error, "ENOENT")) {
+      return false;
+    }
+    throw error;
+  }
+}
+
+async function acquireInstallLock(lockPath) {
+  mkdirSync(dirname(lockPath), { recursive: true });
+  const deadline = Date.now() + LOCK_TIMEOUT_MS;
+  for (;;) {
+    let fd;
+    try {
+      fd = openSync(lockPath, "wx");
+    } catch (error) {
+      if (!isErrnoWithCode(error, "EEXIST")) {
+        throw error;
+      }
+      if (isStaleLock(lockPath)) {
+        unlinkIfExists(lockPath);
+        continue;
+      }
+      if (Date.now() >= deadline) {
+        throw new Error(`Timed out waiting for Subzero install lock at ${lockPath}`);
+      }
+      await delay(LOCK_RETRY_MS);
+      continue;
+    }
+    try {
+      writeFileSync(fd, `${process.pid}\n`, "utf8");
+    } catch (error) {
+      closeSync(fd);
+      unlinkSync(lockPath);
+      throw error;
+    }
+    closeSync(fd);
+    return;
+  }
+}
+
+function releaseInstallLock(lockPath) {
+  unlinkIfExists(lockPath);
 }
 
 function loadInstalledState(raw) {
@@ -119,6 +230,19 @@ function loadMcpState(raw) {
     throw new Error("mcp.json has a non-object mcpServers field");
   }
   return { ...raw, mcpServers: { ...(raw.mcpServers ?? {}) } };
+}
+
+function buildMcpServerRecord({ existing, managedRoot }) {
+  const base = isRecord(existing) && existing.transport === "stdio" ? existing : {};
+  return {
+    ...base,
+    transport: "stdio",
+    command: "node",
+    args: [join(managedRoot, "dist", "mcp-server.js")],
+    deferred: base.deferred ?? false,
+    startupTimeoutMs: base.startupTimeoutMs ?? 30000,
+    toolTimeoutMs: base.toolTimeoutMs ?? 3600000,
+  };
 }
 
 function buildInstalledRecord({ manifest, managedRoot, sourceRoot, existing, disablePluginMcp }) {
@@ -155,10 +279,11 @@ function buildInstalledRecord({ manifest, managedRoot, sourceRoot, existing, dis
 async function publishManagedCopy({ sourceRoot, managedDir }) {
   await mkdir(managedDir, { recursive: true });
   const managedRoot = join(managedDir, PLUGIN_ID);
-  const stagingRoot = await mkdtemp(join(managedDir, `${PLUGIN_ID}-`));
+  const stagingRoot = await mkdtemp(join(managedDir, `${PLUGIN_ID}-staging-`));
   const previousRoot = `${stagingRoot}-previous`;
   let movedPrevious = false;
   let published = false;
+  let restored = false;
   try {
     for (const entry of COPY_ENTRIES) {
       await cp(join(sourceRoot, entry), join(stagingRoot, entry), { recursive: true });
@@ -173,16 +298,23 @@ async function publishManagedCopy({ sourceRoot, managedDir }) {
     }
     await rename(stagingRoot, managedRoot);
     published = true;
-    if (movedPrevious) {
-      await rm(previousRoot, { recursive: true, force: true });
-    }
     return await realpath(managedRoot);
   } catch (error) {
-    await rm(published ? managedRoot : stagingRoot, { recursive: true, force: true }).catch(() => {});
+    if (published) {
+      await rm(managedRoot, { recursive: true, force: true }).catch(() => {});
+    }
     if (movedPrevious) {
-      await rename(previousRoot, managedRoot).catch(() => {});
+      restored = await rename(previousRoot, managedRoot).then(
+        () => true,
+        () => false,
+      );
     }
     throw error;
+  } finally {
+    await rm(stagingRoot, { recursive: true, force: true }).catch(() => {});
+    if (movedPrevious && (published || restored)) {
+      await rm(previousRoot, { recursive: true, force: true }).catch(() => {});
+    }
   }
 }
 
@@ -208,53 +340,55 @@ export async function installPlugin({ home, routeAgent = false, registerMcp = tr
   const installedPath = join(pluginsDir, "installed.json");
   const mcpPath = join(kimiHome, "mcp.json");
   const subzeroConfigPath = join(kimiHome, "subzero.json");
+  const lockPath = join(pluginsDir, LOCK_FILE);
 
-  const installedState = loadInstalledState(await readJsonFile(installedPath, { version: 1, plugins: [] }));
-  const mcpState = registerMcp ? loadMcpState(await readJsonFile(mcpPath, {})) : undefined;
-  const subzeroConfig = routeAgent ? await readJsonFile(subzeroConfigPath, {}) : undefined;
-
-  const managedRoot = await publishManagedCopy({
-    sourceRoot,
-    managedDir: join(pluginsDir, "managed"),
-  });
-
-  const existing = installedState.plugins.find((entry) => entry.id === PLUGIN_ID);
-  const record = buildInstalledRecord({
-    manifest,
-    managedRoot,
-    sourceRoot,
-    existing,
-    disablePluginMcp: registerMcp,
-  });
-  const otherPlugins = installedState.plugins.filter((entry) => entry.id !== PLUGIN_ID);
-  await writeJsonAtomic(installedPath, {
-    ...installedState,
-    version: 1,
-    plugins: [...otherPlugins, record],
-  });
-
-  if (mcpState !== undefined) {
-    await writeJsonAtomic(mcpPath, {
-      ...mcpState,
-      mcpServers: {
-        ...mcpState.mcpServers,
-        subzero: {
-          transport: "stdio",
-          command: "node",
-          args: [join(managedRoot, "dist", "mcp-server.js")],
-          deferred: false,
-          startupTimeoutMs: 30000,
-          toolTimeoutMs: 3600000,
-        },
-      },
+  await acquireInstallLock(lockPath);
+  try {
+    const managedRoot = await publishManagedCopy({
+      sourceRoot,
+      managedDir: join(pluginsDir, "managed"),
     });
-  }
 
-  if (subzeroConfig !== undefined) {
-    await writeJsonAtomic(subzeroConfigPath, { ...subzeroConfig, routeAgent: true });
-  }
+    const installedState = loadInstalledState(await readJsonFile(installedPath, { version: 1, plugins: [] }));
+    const mcpState = registerMcp ? loadMcpState(await readJsonFile(mcpPath, {})) : undefined;
+    const subzeroConfig = routeAgent ? await readJsonFile(subzeroConfigPath, {}) : undefined;
 
-  return { kimiHome, managedRoot, installedPath, mcpPath: registerMcp ? mcpPath : undefined };
+    const existing = installedState.plugins.find((entry) => entry.id === PLUGIN_ID);
+    const record = buildInstalledRecord({
+      manifest,
+      managedRoot,
+      sourceRoot,
+      existing,
+      disablePluginMcp: registerMcp,
+    });
+    const otherPlugins = installedState.plugins.filter((entry) => entry.id !== PLUGIN_ID);
+    await writeJsonAtomic(installedPath, {
+      ...installedState,
+      version: 1,
+      plugins: [...otherPlugins, record],
+    });
+
+    if (mcpState !== undefined) {
+      await writeJsonAtomic(mcpPath, {
+        ...mcpState,
+        mcpServers: {
+          ...mcpState.mcpServers,
+          subzero: buildMcpServerRecord({
+            existing: mcpState.mcpServers.subzero,
+            managedRoot,
+          }),
+        },
+      });
+    }
+
+    if (subzeroConfig !== undefined) {
+      await writeJsonAtomic(subzeroConfigPath, { ...subzeroConfig, routeAgent: true });
+    }
+
+    return { kimiHome, managedRoot, installedPath, mcpPath: registerMcp ? mcpPath : undefined };
+  } finally {
+    releaseInstallLock(lockPath);
+  }
 }
 
 const invokedPath = process.argv[1];

@@ -1,4 +1,4 @@
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
@@ -28,12 +28,12 @@ export function findCodexBinary(): string | undefined {
       return candidate;
     }
   }
-  try {
-    const found = execFileSync("which", ["codex"], { encoding: "utf8" }).trim();
-    return found.length > 0 ? found : undefined;
-  } catch {
+  const lookup = spawnSync("which", ["codex"], { encoding: "utf8" });
+  if (lookup.status !== 0) {
     return undefined;
   }
+  const found = lookup.stdout.trim();
+  return found.length > 0 ? found : undefined;
 }
 
 export function makeTempDir(prefix: string): string {

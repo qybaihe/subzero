@@ -5,11 +5,13 @@ import { DEFAULT_TIMEOUT_S, parseTimeoutSeconds, type TimeoutSeconds } from "@su
 import { afterEach, describe, expect, it } from "vitest";
 import { parseCodexConfigToml, parseWorkdir } from "../src/config.js";
 import { createCodexSandboxExecutor, sanitizeChildEnv } from "../src/sandbox.js";
-import { makeTempDir, removeTempDir } from "./helpers.js";
+import { findCodexBinary, makeTempDir, removeTempDir } from "./helpers.js";
 
 function seconds(value: number): TimeoutSeconds {
   return parseTimeoutSeconds(value, DEFAULT_TIMEOUT_S);
 }
+
+const codexBin = findCodexBinary();
 
 describe("Codex sandbox executor", () => {
   const tempDirs: string[] = [];
@@ -125,7 +127,7 @@ env_key = "PROVIDER_LOGIN"
     },
   );
 
-  it.skipIf(process.platform === "win32")(
+  it.skipIf(process.platform === "win32" || codexBin === undefined)(
     "keeps detached nohup jobs alive past timeoutS and removes abort listeners after stdio EOF",
     async () => {
       const cwd = setup();
@@ -133,7 +135,7 @@ env_key = "PROVIDER_LOGIN"
       const controller = new AbortController();
       const execBash = createCodexSandboxExecutor({
         workdir: parseWorkdir(cwd),
-        codexBin: process.env.SUBZERO_CODEX_BIN ?? "/tmp/codex-cli-install/node_modules/.bin/codex",
+        codexBin: codexBin ?? "codex",
         env: { PATH: process.env.PATH ?? "/usr/bin:/bin", HOME: cwd, TMPDIR: process.env.TMPDIR ?? "/tmp" },
       });
       const result = await execBash({

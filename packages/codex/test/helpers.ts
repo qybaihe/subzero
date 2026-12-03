@@ -1,0 +1,257 @@
+import { execFileSync, spawn } from "node:child_process";
+import type { ChildProcessWithoutNullStreams } from "node:child_process";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { createServer } from "node:http";
+import type { IncomingMessage, ServerResponse } from "node:http";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { z } from "zod";
+
+export const packageRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+export const serverEntryPath = join(packageRoot, "dist", "mcp-server.js");
+
+export function ensureServerBuilt(): void {
+  if (!existsSync(serverEntryPath)) {
+    execFileSync("pnpm", ["exec", "tsup"], { cwd: packageRoot, stdio: "pipe" });
+  }
+}
+
+export function findCodexBinary(): string | undefined {
+  const candidates = [
+    process.env.SUBZERO_CODEX_BIN?.trim(),
+    "/tmp/codex-cli-install/node_modules/.bin/codex",
+  ].filter((value): value is string => value !== undefined && value.length > 0);
+  for (const candidate of candidates) {
+    if (existsSync(candidate)) {
+      return candidate;
+    }
+  }
+  try {
+    const found = execFileSync("which", ["codex"], { encoding: "utf8" }).trim();
+    return found.length > 0 ? found : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function makeTempDir(prefix: string): string {
+  return mkdtempSync(join(tmpdir(), prefix));
+}
+
+export function removeTempDir(path: string): void {
+  rmSync(path, { recursive: true, force: true });
+}
+
+interface PendingRequest {
+  readonly resolve: (value: Record<string, unknown>) => void;
+  readonly reject: (reason: Error) => void;
+}
+
+const RpcFrameSchema = z.object({
+  id: z.union([z.string(), z.number().int()]).optional(),
+  result: z.record(z.string(), z.unknown()).optional(),
+  error: z.object({ code: z.number(), message: z.string() }).optional(),
+});
+
+export class McpStdioClient {
+  private readonly child: ChildProcessWithoutNullStreams;
+  private readonly pending = new Map<number, PendingRequest>();
+  private buffer = "";
+  private nextId = 1;
+  stderr = "";
+
+  constructor(options: { readonly cwd: string; readonly env: NodeJS.ProcessEnv; readonly entry?: string }) {
+    this.child = spawn(process.execPath, [options.entry ?? serverEntryPath], {
+      cwd: options.cwd,
+      env: options.env,
+      stdio: ["pipe", "pipe", "pipe"],
+    });
+    this.child.stdout.setEncoding("utf8");
+    this.child.stdout.on("data", (chunk: string) => this.onStdout(chunk));
+    this.child.stderr.setEncoding("utf8");
+    this.child.stderr.on("data", (chunk: string) => {
+      this.stderr += chunk;
+    });
+    this.child.on("exit", (code) => {
+      const error = new Error(`MCP server exited early (code=${String(code)}): ${this.stderr}`);
+      for (const entry of this.pending.values()) {
+        entry.reject(error);
+      }
+      this.pending.clear();
+    });
+  }
+
+  private onStdout(chunk: string): void {
+    this.buffer += chunk;
+    let newline = this.buffer.indexOf("\n");
+    while (newline >= 0) {
+      const line = this.buffer.slice(0, newline).trim();
+      this.buffer = this.buffer.slice(newline + 1);
+      newline = this.buffer.indexOf("\n");
+      if (line.length === 0) {
+        continue;
+      }
+      const frame = RpcFrameSchema.parse(JSON.parse(line));
+      if (frame.id === undefined || typeof frame.id !== "number") {
+        continue;
+      }
+      const entry = this.pending.get(frame.id);
+      if (entry === undefined) {
+        continue;
+      }
+      this.pending.delete(frame.id);
+      if (frame.error !== undefined) {
+        entry.resolve({ __rpcError: frame.error });
+      } else {
+        entry.resolve(frame.result ?? {});
+      }
+    }
+  }
+
+  request(method: string, params: Record<string, unknown> = {}, explicitId?: number): Promise<Record<string, unknown>> {
+    const id = explicitId ?? this.nextId;
+    this.nextId = Math.max(this.nextId, id + 1);
+    return new Promise((resolve, reject) => {
+      this.pending.set(id, { resolve, reject });
+      this.child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", id, method, params })}\n`);
+    });
+  }
+
+  notify(method: string, params: Record<string, unknown> = {}): void {
+    this.child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", method, params })}\n`);
+  }
+
+  async initialize(): Promise<Record<string, unknown>> {
+    await this.request("server/discover", {
+      _meta: { "io.modelcontextprotocol/protocolVersion": "2026-07-28" },
+    });
+    const init = await this.request("initialize", {
+      protocolVersion: "2025-06-18",
+      capabilities: {},
+      clientInfo: { name: "subzero-codex-test", version: "0.1.0" },
+    });
+    this.notify("notifications/initialized");
+    return init;
+  }
+
+  async close(): Promise<void> {
+    if (this.child.exitCode !== null || this.child.signalCode !== null) {
+      return;
+    }
+    this.child.stdin.end();
+    await new Promise<void>((resolve) => {
+      const timer = setTimeout(() => {
+        this.child.kill("SIGKILL");
+        resolve();
+      }, 3_000);
+      this.child.once("exit", () => {
+        clearTimeout(timer);
+        resolve();
+      });
+    });
+  }
+}
+
+export interface RecordedHttpRequest {
+  readonly url: string;
+  readonly headers: IncomingMessage["headers"];
+  readonly body: Record<string, unknown>;
+}
+
+export interface MockHttpReply {
+  readonly status?: number;
+  readonly body: unknown;
+}
+
+export interface MockHttpServer {
+  readonly baseUrl: string;
+  readonly requests: RecordedHttpRequest[];
+  close(): Promise<void>;
+}
+
+export async function startMockHttpServer(
+  handler: (request: RecordedHttpRequest, callIndex: number) => MockHttpReply,
+): Promise<MockHttpServer> {
+  const requests: RecordedHttpRequest[] = [];
+  const server = createServer((req: IncomingMessage, res: ServerResponse) => {
+    const chunks: Buffer[] = [];
+    req.on("data", (chunk: Buffer) => chunks.push(chunk));
+    req.on("end", () => {
+      const raw = Buffer.concat(chunks).toString("utf8");
+      const body = z.record(z.string(), z.unknown()).parse(JSON.parse(raw));
+      const record: RecordedHttpRequest = {
+        url: req.url ?? "",
+        headers: req.headers,
+        body,
+      };
+      const callIndex = requests.length;
+      requests.push(record);
+      const reply = handler(record, callIndex);
+      res.statusCode = reply.status ?? 200;
+      res.setHeader("content-type", "application/json");
+      res.end(JSON.stringify(reply.body));
+    });
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address();
+  if (address === null || typeof address === "string") {
+    throw new Error("mock server failed to bind a TCP port");
+  }
+  return {
+    baseUrl: `http://127.0.0.1:${address.port}`,
+    requests,
+    close: () =>
+      new Promise<void>((resolve) => {
+        server.closeAllConnections();
+        server.close(() => resolve());
+      }),
+  };
+}
+
+export function openAiTextReply(text: string, usage: Record<string, unknown> = {}): MockHttpReply {
+  return {
+    body: {
+      status: "completed",
+      output: [{ type: "message", role: "assistant", content: [{ type: "output_text", text }] }],
+      usage: { input_tokens: 100, output_tokens: 20, ...usage },
+    },
+  };
+}
+
+export function openAiBashReply(
+  callId: string,
+  command: string,
+  options: { readonly timeoutS?: number; readonly usage?: Record<string, unknown> } = {},
+): MockHttpReply {
+  return {
+    body: {
+      status: "completed",
+      output: [
+        {
+          type: "function_call",
+          call_id: callId,
+          name: "bash",
+          arguments: JSON.stringify({
+            command,
+            description: `Run ${callId}`,
+            ...(options.timeoutS === undefined ? {} : { timeout_s: options.timeoutS }),
+          }),
+        },
+      ],
+      usage: { input_tokens: 100, output_tokens: 20, ...options.usage },
+    },
+  };
+}
+
+export function extractRpcText(result: Record<string, unknown>): string {
+  const parsed = z
+    .object({
+      content: z.array(z.object({ type: z.literal("text"), text: z.string() })),
+      isError: z.boolean().optional(),
+    })
+    .parse(result);
+  return parsed.content.map((part) => part.text).join("\n");
+}
+
+export const resolvePath = resolve;

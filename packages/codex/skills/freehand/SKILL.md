@@ -1,0 +1,39 @@
+---
+name: freehand
+description: Delegate well-scoped coding, exploration, or verification tasks to a Subzero FreeHand-style subagent via mcp__subzero__delegate. Use when a task benefits from an isolated minimal-loop agent with a single sandboxed bash tool and self-managed context.
+---
+
+# Subzero FreeHand Delegation
+
+Subzero runs `@subzero/core` in a separate MCP process: a minimal system prompt, one `bash` tool executed through `codex sandbox --permission-profile :workspace`, model-editable `transcript.json` context, and a per-turn `[harness]` meter. There is no threshold auto-compaction and no interactive user inside the subagent.
+
+## When to delegate
+
+- Focused implementation tasks with clear acceptance criteria and a verification command.
+- Repository exploration, log or test-failure triage, and summarizing findings across many files.
+- Independent verification or review of a patch in an isolated loop.
+- Long-running tasks that would otherwise fill the parent context with tool output.
+
+Do not delegate trivial single-command lookups, tasks requiring interactive user approval, or tasks for weak/lower-tier models (Subzero's policy bypasses them; use native `spawn_agent` instead).
+
+## Writing a self-contained task brief
+
+The subagent cannot see the parent conversation. Every `task` brief must include:
+
+1. **Goal**: the exact outcome to produce.
+2. **Context**: relevant file paths, modules, error messages, and constraints (the subagent starts in `workdir`).
+3. **Boundaries**: what not to touch; bash runs inside `codex sandbox` with workspace write access and no direct network access.
+4. **Verification**: exact commands to run (for example `pnpm -C packages/core test`) and what passing looks like.
+5. **Handoff contract**: ask for a concise final reply listing the summary, changed or produced file paths, verification results, and any remaining risks.
+
+## Tool usage
+
+Call `mcp__subzero__delegate` with:
+
+- `task` (required): the self-contained brief.
+- `workdir` (optional): absolute workspace directory; defaults to the MCP server's working directory.
+- `model` (optional): model ID or `provider/model` override (for example `gpt-5.1` or `anthropic/claude-sonnet-4-5`).
+- `max_turns` (optional): maximum model turns before stopping.
+- `max_cost_usd` (optional): USD budget cap when model pricing is known.
+
+The tool returns plain text containing the stop status, transcript path, the subagent's final handoff summary, and the final `[harness]` meter line. Parallel delegations get isolated transcripts under `<workdir>/.subzero/sessions/<id>/transcript.json`.

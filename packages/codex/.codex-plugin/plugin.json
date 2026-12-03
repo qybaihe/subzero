@@ -1,0 +1,13 @@
+{
+  "name": "subzero",
+  "version": "0.1.0",
+  "description": "FreeHand-style minimal-loop subagents for OpenAI Codex, sandboxed with codex sandbox.",
+  "skills": "./skills",
+  "mcpServers": "./.mcp.json",
+  "hooks": "./hooks/hooks.json",
+  "interface": {
+    "displayName": "Subzero",
+    "shortDescription": "Delegate focused tasks to FreeHand-style subagents",
+    "category": "Developer Tools"
+  }
+}

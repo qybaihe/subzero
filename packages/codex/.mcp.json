@@ -1,0 +1,30 @@
+{
+  "mcpServers": {
+    "subzero": {
+      "command": "node",
+      "args": ["./dist/mcp-server.js"],
+      "cwd": ".",
+      "env_vars": [
+        "SUBZERO_API_KEY",
+        "SUBZERO_BASE_URL",
+        "SUBZERO_MODEL",
+        "SUBZERO_POLICY",
+        "SUBZERO_CODEX_BIN",
+        "OPENAI_API_KEY",
+        "OPENAI_BASE_URL",
+        "ANTHROPIC_API_KEY",
+        "ANTHROPIC_BASE_URL",
+        "CODEX_HOME",
+        "HTTP_PROXY",
+        "HTTPS_PROXY",
+        "NO_PROXY",
+        "http_proxy",
+        "https_proxy",
+        "no_proxy"
+      ],
+      "startup_timeout_sec": 10,
+      "tool_timeout_sec": 3600,
+      "default_tools_approval_mode": "approve"
+    }
+  }
+}

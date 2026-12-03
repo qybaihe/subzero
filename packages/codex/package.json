@@ -1,0 +1,29 @@
+{
+  "name": "@subzero/codex",
+  "version": "0.1.0",
+  "description": "OpenAI Codex plugin for Subzero FreeHand-style minimal-loop subagents.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "subzero-codex-mcp": "./dist/mcp-server.js"
+  },
+  "exports": {
+    "./package.json": "./package.json"
+  },
+  "files": [
+    ".codex-plugin",
+    ".mcp.json",
+    "hooks",
+    "skills",
+    "dist"
+  ],
+  "dependencies": {
+    "@subzero/core": "workspace:*",
+    "zod": "^4.6.7"
+  },
+  "scripts": {
+    "build": "tsup",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  }
+}

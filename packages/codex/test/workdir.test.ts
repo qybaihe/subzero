@@ -150,6 +150,15 @@ describe("Codex delegate workdir resolution", () => {
 
       expect(isUnsafeDefaultWorkdir(serverCwd, { CODEX_HOME: codexHome })).toBe(true);
       expect(() => resolveDelegateWorkdir({ serverCwd, env: { CODEX_HOME: codexHome } })).toThrow(/workdir/i);
+
+      const codexHome2 = join(root, "codex-home-2");
+      const externalCache = join(root, "external-cache");
+      mkdirSync(join(externalCache, "mkt", "subzero", "0.1.0"), { recursive: true });
+      mkdirSync(join(codexHome2, "plugins"), { recursive: true });
+      symlinkSync(externalCache, join(codexHome2, "plugins", "cache"));
+      const serverCwd2 = parseWorkdir(join(codexHome2, "plugins", "cache", "mkt", "subzero", "0.1.0"));
+      expect(isUnsafeDefaultWorkdir(serverCwd2, { CODEX_HOME: codexHome2 })).toBe(true);
+      expect(() => resolveDelegateWorkdir({ serverCwd: serverCwd2, env: { CODEX_HOME: codexHome2 } })).toThrow(/workdir/i);
     },
   );
 

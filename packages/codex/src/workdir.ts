@@ -1,4 +1,4 @@
-import { existsSync, realpathSync } from "node:fs";
+import { existsSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { delimiter, isAbsolute, join, parse, relative, sep } from "node:path";
 import { isTruthyFlag } from "@subzero/core";
@@ -33,6 +33,15 @@ function isSystemRootDir(dir: string): boolean {
   return home !== undefined && isInsideOrEqual(home, canonical);
 }
 
+function listCanonicalSubdirs(dir: string): string[] {
+  if (!existsSync(dir) || !statSync(dir).isDirectory()) {
+    return [];
+  }
+  return readdirSync(dir)
+    .map((name) => canonicalOrUndefined(join(dir, name)))
+    .filter((value): value is string => value !== undefined);
+}
+
 function isCodexPluginDir(dir: string, env: NodeJS.ProcessEnv): boolean {
   const canonical = canonicalOrUndefined(dir) ?? dir;
   const codexHome =
@@ -40,8 +49,14 @@ function isCodexPluginDir(dir: string, env: NodeJS.ProcessEnv): boolean {
   if (codexHome === undefined) {
     return false;
   }
-  const pluginsRoot = canonicalOrUndefined(join(codexHome, "plugins")) ?? join(codexHome, "plugins");
-  return isInsideOrEqual(canonical, pluginsRoot);
+  const pluginsDir = join(codexHome, "plugins");
+  const pluginsRoot = canonicalOrUndefined(pluginsDir) ?? pluginsDir;
+  if (isInsideOrEqual(canonical, pluginsRoot)) {
+    return true;
+  }
+  const marketplaces = listCanonicalSubdirs(join(pluginsDir, "cache"));
+  const pluginDirs = marketplaces.flatMap((marketplace) => listCanonicalSubdirs(marketplace));
+  return [...marketplaces, ...pluginDirs].some((root) => isInsideOrEqual(canonical, root));
 }
 
 export function isUnsafeDefaultWorkdir(dir: string, env: NodeJS.ProcessEnv = process.env): boolean {

@@ -63,6 +63,7 @@ export interface ModelRoute {
   readonly contextWindow?: number;
 }
 
+/** USD per 1M tokens. */
 export interface ModelPrices {
   readonly input: number;
   readonly cachedInput: number;

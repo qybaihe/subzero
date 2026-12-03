@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { ModelCallError } from "./errors.js";
 import {
   addUsage,
@@ -13,7 +14,7 @@ import { parseBashToolParameters } from "./schema.js";
 import type { TranscriptItem } from "./schema.js";
 import { FileTranscriptStore, repairToolPairs } from "./transcript.js";
 import type { TranscriptEditCheck } from "./transcript.js";
-import { isTimeoutSeconds, parseCallId, parseTimeoutSeconds } from "./types.js";
+import { isCallId, isTimeoutSeconds, parseCallId, parseTimeoutSeconds } from "./types.js";
 import type {
   BashResult,
   BashToolParameters,
@@ -94,6 +95,52 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+function isPlainJsonObject(value: unknown): boolean {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+interface NormalizedTurnItems {
+  readonly items: TranscriptItem[];
+  readonly malformedArguments: ReadonlyMap<string, string>;
+}
+
+export function normalizeResponseItems(
+  responseItems: readonly TranscriptItem[],
+  usedCallIds: Set<string>,
+): NormalizedTurnItems {
+  const userMessages = responseItems.filter((item) => item.type === "message" && item.role === "user");
+  const assistantMessages = responseItems.filter(
+    (item) => item.type === "message" && item.role === "assistant",
+  );
+  const malformed = new Map<string, string>();
+  const normalizedCalls: ToolCallItem[] = [];
+
+  for (const call of responseItems.filter(isToolCall)) {
+    let callId = call.callId.trim();
+    if (!isCallId(callId) || usedCallIds.has(callId)) {
+      callId = `call_${randomUUID()}`;
+    }
+    usedCallIds.add(callId);
+
+    let args = call.arguments;
+    try {
+      const decoded: unknown = JSON.parse(args);
+      if (!isPlainJsonObject(decoded)) {
+        throw new Error("arguments must be a JSON object");
+      }
+    } catch (error) {
+      malformed.set(callId, errorMessage(error));
+      args = "{}";
+    }
+    normalizedCalls.push({ type: "tool_call", callId, name: call.name, arguments: args });
+  }
+
+  return {
+    items: [...userMessages, ...assistantMessages, ...normalizedCalls],
+    malformedArguments: malformed,
+  };
+}
+
 export async function runSubzero(options: SubzeroRunOptions): Promise<SubzeroResult> {
   const { host, config, task, onEvent } = options;
   const signal = options.signal ?? new AbortController().signal;
@@ -135,6 +182,7 @@ export async function runSubzero(options: SubzeroRunOptions): Promise<SubzeroRes
   let tokensAtLastEdit = 0;
   let emptyReplies = 0;
   const notes: string[] = [];
+  const usedCallIds = new Set<string>();
 
   store.save(items);
   store.markAccepted(items);
@@ -185,8 +233,15 @@ export async function runSubzero(options: SubzeroRunOptions): Promise<SubzeroRes
   const executeBashCall = async (
     call: ToolCallItem,
     callIndex: number,
+    malformedReason: string | undefined,
   ): Promise<{ output: string; aborted: boolean }> => {
     const callId = parseCallId(call.callId);
+    if (malformedReason !== undefined) {
+      return {
+        output: `bash: invalid arguments (truncated or invalid JSON: ${malformedReason}); the command was not run. Emit a complete bash tool call.`,
+        aborted: false,
+      };
+    }
     if (call.name !== "bash") {
       return { output: `unknown tool "${call.name}"; only bash is available`, aborted: false };
     }
@@ -304,8 +359,9 @@ export async function runSubzero(options: SubzeroRunOptions): Promise<SubzeroRes
       return finish("refusal", response.reason);
     }
 
-    const calls = response.items.filter(isToolCall);
-    const replyText = extractAssistantText(response.items);
+    const normalized = normalizeResponseItems(response.items, usedCallIds);
+    const calls = normalized.items.filter(isToolCall);
+    const replyText = extractAssistantText(normalized.items);
 
     if (calls.length === 0 && replyText.trim().length === 0 && response.type !== "incomplete") {
       emptyReplies += 1;
@@ -319,7 +375,7 @@ export async function runSubzero(options: SubzeroRunOptions): Promise<SubzeroRes
     }
     emptyReplies = 0;
 
-    items.push(...response.items);
+    items.push(...normalized.items);
     if (replyText.length > 0) {
       emit({ type: "assistant_text", text: replyText });
     }
@@ -335,7 +391,11 @@ export async function runSubzero(options: SubzeroRunOptions): Promise<SubzeroRes
         continue;
       }
       toolCalls += 1;
-      const execution = await executeBashCall(call, callIndex);
+      const execution = await executeBashCall(
+        call,
+        callIndex,
+        normalized.malformedArguments.get(call.callId),
+      );
       items.push({ type: "tool_result", callId: call.callId, output: execution.output });
       if (execution.aborted) {
         abortedDuringTools = true;

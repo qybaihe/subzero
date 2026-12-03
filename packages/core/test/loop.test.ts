@@ -529,4 +529,131 @@ describe("runSubzero", () => {
     const truncated = truncateMiddle("abcdefghij", 6, "/tmp/full.txt");
     expect(truncated).toContain("truncated; full output: /tmp/full.txt");
   });
+
+  it("renames duplicate and blank callIds so the transcript stays valid", async () => {
+    const dirs = setup();
+    const host = createFakeHost({
+      callModel: (_request, index) => {
+        if (index <= 1) {
+          return bashCallResponse([{ callId: "call_1", command: `echo turn-${index}` }]);
+        }
+        if (index === 2) {
+          return {
+            type: "completed",
+            usage: makeUsage(),
+            items: [
+              {
+                type: "tool_call",
+                callId: "   ",
+                name: "bash",
+                arguments: JSON.stringify({ command: "echo blank", description: "run" }),
+              },
+            ],
+          };
+        }
+        return textResponse("done");
+      },
+    });
+
+    const result = await run(host, dirs);
+    expect(result.status).toBe("completed");
+    const transcript = readTranscript(result);
+    expect(validateTranscriptPairs(transcript)).toEqual({ valid: true });
+    const ids = transcript.filter((item) => item.type === "tool_call").map((item) => item.callId);
+    expect(new Set(ids).size).toBe(3);
+  });
+
+  it("does not persist truncated JSON tool arguments that would fail the next API call", async () => {
+    const dirs = setup();
+    const host = createFakeHost({
+      callModel: (request, index) => {
+        if (index === 0) {
+          return {
+            type: "incomplete",
+            usage: makeUsage(),
+            items: [
+              {
+                type: "tool_call",
+                callId: "trunc_1",
+                name: "bash",
+                arguments: '{"command":"echo truncated',
+              },
+            ],
+          };
+        }
+        const call = request.items.find((item) => item.type === "tool_call" && item.name === "bash");
+        expect(call?.type === "tool_call" && call.arguments).toBe("{}");
+        const result = request.items.find((item) => item.type === "tool_result");
+        expect(result?.type === "tool_result" && result.output).toContain("invalid arguments");
+        return textResponse("recovered from truncated tool call");
+      },
+    });
+
+    const result = await run(host, dirs);
+    expect(result.status).toBe("completed");
+    expect(host.bashRequests).toHaveLength(0);
+    expect(result.summary).toBe("recovered from truncated tool call");
+  });
+
+  it("preserves current-turn tool output when rolling back an edited transcript on HTTP 400", async () => {
+    const dirs = setup();
+    const host = createFakeHost({
+      callModel: (request, index) => {
+        if (index === 0) {
+          return bashCallResponse([{ callId: "c1", command: "work" }]);
+        }
+        if (index === 1) {
+          throw new ModelCallError("Bad Request", { status: 400, body: "bad edit" });
+        }
+        expect(
+          request.items.some(
+            (item) => item.type === "tool_result" && item.callId === "c1" && item.output.includes("IMPORTANT_TOOL_OUTPUT"),
+          ),
+        ).toBe(true);
+        return textResponse("recovered");
+      },
+      execBash: () => {
+        writeFileSync(
+          `${dirs.sessionDir}/transcript.json`,
+          JSON.stringify({ items: [{ type: "message", role: "user", content: "bad-edit" }] }),
+        );
+        return { type: "exited", output: "IMPORTANT_TOOL_OUTPUT", exitCode: 0 };
+      },
+    });
+
+    const result = await run(host, dirs);
+    expect(result.status).toBe("completed");
+    expect(validateTranscriptPairs(readTranscript(result))).toEqual({ valid: true });
+  });
+
+  it("orders assistant text before tool calls within a model turn", async () => {
+    const dirs = setup();
+    const host = createFakeHost({
+      callModel: (request, index) => {
+        if (index === 0) {
+          return {
+            type: "completed",
+            usage: makeUsage(),
+            items: [
+              {
+                type: "tool_call",
+                callId: "t1",
+                name: "bash",
+                arguments: JSON.stringify({ command: "ls", description: "ls" }),
+              },
+              { type: "message", role: "assistant", content: "Checking files." },
+            ],
+          };
+        }
+        const callIdx = request.items.findIndex((item) => item.type === "tool_call");
+        const resultIdx = request.items.findIndex((item) => item.type === "tool_result");
+        const between = request.items.slice(callIdx + 1, resultIdx);
+        expect(between.every((item) => item.type !== "message" || item.role !== "assistant")).toBe(true);
+        return textResponse("done");
+      },
+    });
+
+    const result = await run(host, dirs);
+    expect(result.status).toBe("completed");
+  });
 });

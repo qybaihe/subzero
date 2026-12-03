@@ -48,31 +48,43 @@ export function resolveUsageCost(usage: TokenUsage, prices?: ModelPrices): Token
   return { ...usage, costUsd: computeCostUsd(usage, prices) };
 }
 
+function measureMessageContent(content: Extract<TranscriptItem, { type: "message" }>["content"]): {
+  chars: number;
+  images: number;
+} {
+  if (typeof content === "string") {
+    return { chars: content.length, images: 0 };
+  }
+  let chars = 0;
+  let images = 0;
+  for (const part of content) {
+    switch (part.type) {
+      case "text":
+        chars += part.text.length;
+        break;
+      case "image":
+        images += 1;
+        break;
+      default: {
+        const _exhaustive: never = part;
+        return _exhaustive;
+      }
+    }
+  }
+  return { chars, images };
+}
+
 function measureTranscriptText(items: readonly TranscriptItem[]): { chars: number; images: number } {
   let chars = 0;
   let images = 0;
   for (const item of items) {
     switch (item.type) {
-      case "message":
-        if (typeof item.content === "string") {
-          chars += item.content.length;
-        } else {
-          for (const part of item.content) {
-            switch (part.type) {
-              case "text":
-                chars += part.text.length;
-                break;
-              case "image":
-                images += 1;
-                break;
-              default: {
-                const _exhaustive: never = part;
-                return _exhaustive;
-              }
-            }
-          }
-        }
+      case "message": {
+        const measured = measureMessageContent(item.content);
+        chars += measured.chars;
+        images += measured.images;
         break;
+      }
       case "tool_call":
         chars += item.callId.length + item.name.length + item.arguments.length;
         break;

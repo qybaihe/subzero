@@ -1,6 +1,7 @@
 export * from "./types.js";
 export * from "./schema.js";
 export * from "./errors.js";
+export * from "./env.js";
 export * from "./prompt.js";
 export * from "./policy.js";
 export * from "./transcript.js";

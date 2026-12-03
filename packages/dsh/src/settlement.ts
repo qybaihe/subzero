@@ -49,9 +49,7 @@ export async function settleRunResult(parts: RunResultSettlement): Promise<Subag
     if (parts.cancelled()) {
       return { output: parts.collectOutput(), stopReason: "aborted" };
     }
-    try {
-      parts.onError?.(toError(error), "error");
-    } catch {}
+    parts.onError?.(toError(error), "error");
     const collected = parts.collectDiagnostic?.();
     const diagnostic = collected === undefined ? undefined : limitSubagentDiagnostic(collected);
     return {

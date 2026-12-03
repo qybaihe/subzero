@@ -14,4 +14,5 @@ export default defineConfig({
     "@earendil-works/pi-tui",
     "typebox",
   ],
+  noExternal: [/^@subzero\//, "zod"],
 });

@@ -4,7 +4,12 @@ All notable changes to Subzero are documented in this file.
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-04
+
 ### Added
+
+- `scripts/install.sh` and `scripts/pack-release.mjs`: standalone GitHub Release tarballs (`subzero-dsh.tgz`, `subzero-pi.tgz`, `subzero-mcp.tgz`, `subzero-kimi.tgz`, `subzero-codex.tgz`) with bundled workspace dependencies and one-line install commands for every host.
+- Top hero banner artwork and 22 localized READMEs (`docs/readme/`) matching the English quick-start, launch instructions, and benchmark tables.
 
 - `bench/`: controlled, metered comparison suite running native `spawn` versus Subzero subagents inside real `dsh --profile headless` on Kimi K3.1 Pro (6 tasks, 3 alternating rounds, 36 real runs, deterministic verifiers, raw JSONL and Markdown summary).
 

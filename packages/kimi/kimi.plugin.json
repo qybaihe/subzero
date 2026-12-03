@@ -4,6 +4,7 @@
   "description": "FreeHand-style minimal-loop subagents for Kimi Code: single Bash tool, self-managed context, and per-turn meter.",
   "license": "MIT",
   "agents": "./agents/",
+  "skills": "./skills",
   "mcpServers": {
     "subzero": {
       "transport": "stdio",

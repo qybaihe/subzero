@@ -1,21 +1,23 @@
 # `@subzero/kimi`
 
-Kimi Code plugin that brings Subzero FreeHand-style minimal-loop subagents to Kimi Code CLI.
+Kimi Code v2.8+ plugin that brings Subzero FreeHand-style minimal-loop subagents to the Kimi Code CLI.
 
-The main agent keeps its full interactive toolset, while delegated subagents run in `@subzero/mcp` with:
+The main agent keeps its full interactive toolset, while delegated subagents run through `mcp__subzero__delegate` in `@subzero/core` (via `@subzero/mcp`) with:
 
 - **Single `bash(command, timeout_s?, description)` tool** with model-chosen timeouts (1–86400s, default 120s).
 - **~200-word descriptive system prompt** with no prescriptive workflow rules or approval pauses.
-- **Self-editable `transcript.json`** per isolated session under `os.tmpdir()/subzero-mcp/<uuid>/`, with automatic rollback to the last accepted snapshot if the provider rejects an edit with HTTP 400.
+- **Self-editable `transcript.json`** per isolated session under `os.tmpdir()/subzero-mcp/<uuid>/`, with automatic rollback to the last accepted snapshot if the provider rejects an edit with HTTP 400, and **no threshold-based auto-compaction**.
 - **Per-turn `[harness]` meter** reporting turn count, context tokens, cached/total input, output, cost, and elapsed time.
 
 ## Contents
 
 | Path | Purpose |
 | --- | --- |
-| `kimi.plugin.json` | Plugin manifest declaring `agents`, `hooks`, and `mcpServers` |
-| `agents/freehand.md` | `freehand` subagent profile (`tools: [Bash]`) with the FreeHand prompt and handoff contract |
-| `hooks/pre-tool-use.mjs` | Zero-dependency `PreToolUse` hook that optionally rewrites `Agent` / `AgentSwarm` `subagent_type` to `freehand` |
+| `kimi.plugin.json` | Plugin manifest declaring `agents`, `skills`, `hooks`, and `mcpServers` |
+| `skills/freehand/SKILL.md` | Native Kimi skill teaching the parent agent when and how to call `mcp__subzero__delegate` |
+| `agents/freehand.md` | Kimi-native `freehand` subagent profile fallback (`tools: [Bash]`) |
+| `hooks/pre-tool-use.mjs` | Zero-dependency `PreToolUse` hook that optionally denies `Agent` / `AgentSwarm` and redirects the model to `mcp__subzero__delegate` |
+| `scripts/install.mjs` | Zero-dependency native installer for `$KIMI_CODE_HOME/plugins/managed/subzero/` |
 | `dist/mcp-server.js` | Self-contained bundled MCP stdio server (no external `node_modules` required) |
 | `mcp.json` | Reference MCP stdio configuration wiring `subzero` to `./dist/mcp-server.js` |
 
@@ -25,6 +27,8 @@ Install workspace dependencies and build the plugin bundle first:
 
 ```bash
 pnpm install
+pnpm -C packages/core build
+pnpm -C packages/mcp build
 pnpm -C packages/kimi build
 ```
 
@@ -40,20 +44,44 @@ Configure a model provider for the MCP server via environment variables (inherit
 
 ## Installation
 
-### Option A: Kimi Code plugin (recommended)
+### Option A: Native installer script (recommended)
 
-In Kimi Code CLI, install the plugin directory and reload:
+```bash
+node packages/kimi/scripts/install.mjs
+```
+
+To also reroute built-in `Agent` / `AgentSwarm` delegations to Subzero in one step:
+
+```bash
+node packages/kimi/scripts/install.mjs --route-agent
+```
+
+The installer:
+
+1. Copies `kimi.plugin.json`, `agents/`, `skills/`, `hooks/`, `dist/` (plus `package.json`, `mcp.json`, and `README.md`) into `$KIMI_CODE_HOME/plugins/managed/subzero/` via a staging directory and atomic swap.
+2. Atomically upserts the `subzero` record in `$KIMI_CODE_HOME/plugins/installed.json` (`version: 1`), preserving all other installed plugins and your existing `enabled` / `installedAt` state.
+3. Registers the canonical `subzero` stdio server in `$KIMI_CODE_HOME/mcp.json` so the tool appears as **`mcp__subzero__delegate`**, and disables the duplicate plugin-scoped MCP instance (`plugin-subzero:subzero`, which Kimi would otherwise expose as `mcp__plugin-subzero_subzero__delegate`) in the plugin record's `capabilities`.
+
+Flags:
+
+| Flag | Effect |
+| --- | --- |
+| `--home <dir>` | Install into `<dir>` instead of `$KIMI_CODE_HOME` (default `~/.kimi-code`) |
+| `--route-agent` | Set `"routeAgent": true` in `$KIMI_CODE_HOME/subzero.json` (preserving other keys) |
+| `--no-mcp` | Skip editing `$KIMI_CODE_HOME/mcp.json` and keep the plugin-scoped MCP server enabled |
+
+Restart Kimi Code or run `/reload`, then verify with `/plugins info subzero` and `/mcp`.
+
+### Option B: Interactive `/plugins install`
 
 ```text
 /plugins install /absolute/path/to/subzero/packages/kimi
 /reload
 ```
 
-Verify the manifest and MCP server in `/plugins info subzero` and `/mcp`. The `delegate` tool appears as `mcp__subzero__delegate`, and you can ask the main agent to delegate to `subagent_type="freehand"`.
+Interactive installation registers the MCP server under Kimi's plugin runtime name (`plugin-subzero:subzero`), so the tool is exposed as `mcp__plugin-subzero_subzero__delegate`. Use Option A if you want the canonical `mcp__subzero__delegate` tool name.
 
-> Local installations are copied to `$KIMI_CODE_HOME/plugins/managed/subzero/`. Re-run `/plugins install` after rebuilding or editing the plugin.
-
-### Option B: Manual MCP + agent setup
+### Option C: Manual MCP + agent setup
 
 1. Copy `mcpServers.subzero` from `mcp.json` into `~/.kimi-code/mcp.json` (or `$KIMI_CODE_HOME/mcp.json`), replacing `./dist/mcp-server.js` with the absolute path printed by:
 
@@ -61,43 +89,27 @@ Verify the manifest and MCP server in `/plugins info subzero` and `/mcp`. The `d
    node -e "console.log(require('node:path').join(require('node:path').dirname(require.resolve('@subzero/kimi/package.json')), 'dist/mcp-server.js'))"
    ```
 
-2. Copy `agents/freehand.md` into `~/.kimi-code/agents/freehand.md`.
+2. Copy `agents/freehand.md` into `$KIMI_CODE_HOME/agents/freehand.md` and `skills/freehand/` into `$KIMI_CODE_HOME/skills/freehand/`.
 3. Start a new session or run `/reload`.
 
-## MCP timeout configuration (`[mcp] tool_timeout_ms`)
+## Delegation routing (`@subzero/core` loop vs. native profile fallback)
 
-Kimi Code kills MCP tool calls after **60 seconds by default**, which is too short for unattended coding subagents.
+There are two ways to run FreeHand-style subagents in Kimi Code:
 
-`mcp.json` and `kimi.plugin.json` set `"toolTimeoutMs": 3600000` (1 hour) and `"deferred": false` on the `subzero` server so `mcp__subzero__delegate` is always in the top-level tool list and allowed to run long tasks.
+1. **`mcp__subzero__delegate` (recommended):** runs the `@subzero/core` minimal loop with a self-editable `transcript.json`, no threshold auto-compaction, and a per-turn `[harness]` meter. The bundled `freehand` skill (`skills/freehand/SKILL.md`) is always active once the plugin is installed and instructs the parent Kimi agent to call `mcp__subzero__delegate` directly with a self-contained `task` and the current workspace `workdir`.
+2. **`agents/freehand.md` (native profile fallback):** runs the same FreeHand prompt inside Kimi's native subagent runtime via `Agent(subagent_type="freehand", ...)`. Use this when the MCP server is unavailable or unconfigured.
 
-To change the global default for all MCP servers, edit `~/.kimi-code/config.toml`:
+By default, `Agent` / `AgentSwarm` calls are **not** blocked, so native `explore`, `plan`, and `coder` delegations keep working until you opt in. Enable deny-and-redirect routing in any of these ways:
 
-```toml
-[mcp]
-# Single MCP tool-call timeout in milliseconds (default: 60000)
-tool_timeout_ms = 3600000
-# Keep plugin/MCP tools in the top-level tool list instead of on-demand loading
-default_deferred = false
+```bash
+node packages/kimi/scripts/install.mjs --route-agent
 ```
-
-Timeout precedence (highest first):
-
-1. Per-server `toolTimeoutMs` in `mcp.json` / `kimi.plugin.json`
-2. `KIMI_MCP_TOOL_TIMEOUT_MS` environment variable
-3. `[mcp] tool_timeout_ms` in `config.toml`
-4. Built-in default (`60000` ms)
-
-## Optional: route built-in `Agent` / `AgentSwarm` calls to `freehand`
-
-The bundled `PreToolUse` hook (`hooks/pre-tool-use.mjs`) is **disabled by default** and safely passes all calls through until explicitly enabled.
-
-Enable it either with an environment variable:
 
 ```bash
 export SUBZERO_KIMI_ROUTE_AGENT=1
 ```
 
-or with a user-level config file at `~/.kimi-code/subzero.json` (project-level files are never read):
+or in `~/.kimi-code/subzero.json` (or `$KIMI_CODE_HOME/subzero.json`; project-level files are never read):
 
 ```json
 {
@@ -108,13 +120,40 @@ or with a user-level config file at `~/.kimi-code/subzero.json` (project-level f
 }
 ```
 
-`SUBZERO_KIMI_ROUTE_AGENT=0` always overrides the config file and disables rewriting.
+`SUBZERO_KIMI_ROUTE_AGENT=0` always overrides the config file and disables rerouting.
+
+When routing is enabled, `hooks/pre-tool-use.mjs` returns Kimi v2.8.1's native `PreToolUse` deny payload:
+
+```json
+{
+  "hookSpecificOutput": {
+    "hookEventName": "PreToolUse",
+    "permissionDecision": "deny",
+    "permissionDecisionReason": "Subzero routed this delegation to the minimal FreeHand loop. Call mcp__subzero__delegate with { task: <complete self-contained task prompt>, workdir: <current workspace path> } instead of Agent/AgentSwarm."
+  }
+}
+```
+
+Kimi blocks the `Agent` / `AgentSwarm` call and feeds `permissionDecisionReason` back to the model, which immediately retries on `mcp__subzero__delegate` instead of entering Kimi's internal 85%-compaction subagent loop.
 
 Safety rules:
 
-- Only `coder` (or an omitted `subagent_type`, or profiles listed in `fromAgents`) is rewritten. `explore`, `plan`, and other custom profiles are never touched.
+- Only `coder` (or an omitted `subagent_type`, or profiles listed in `fromAgents`) is rerouted. `explore`, `plan`, explicit `subagent_type="freehand"`, and other custom profiles pass through.
 - `Agent` calls with `resume` and `AgentSwarm` calls without new `items` pass through unchanged.
-- When `allowedModels` is set, only matching models are routed; `deniedModels` always pass through to Kimi's native subagent.
+- When `allowedModels` is set, only matching models are rerouted; `deniedModels` always pass through to Kimi's native subagent.
+
+## MCP timeout configuration (`[mcp] tool_timeout_ms`)
+
+Kimi Code kills MCP tool calls after **60 seconds by default**, which is too short for unattended coding subagents.
+
+`mcp.json`, `scripts/install.mjs`, and `kimi.plugin.json` set `"toolTimeoutMs": 3600000` (1 hour) and `"deferred": false` on the `subzero` server so `mcp__subzero__delegate` stays in the top-level tool list and can run long tasks.
+
+To change the global default for all MCP servers, edit `$KIMI_CODE_HOME/config.toml`:
+
+```toml
+[mcp]
+tool_timeout_ms = 3600000
+```
 
 ## Using the `delegate` MCP tool directly
 

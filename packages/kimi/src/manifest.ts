@@ -108,6 +108,14 @@ export const AgentFrontmatterSchema = z.object({
 
 export type AgentFrontmatter = z.infer<typeof AgentFrontmatterSchema>;
 
+export const SkillFrontmatterSchema = z.object({
+  name: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/),
+  description: z.string().trim().min(1),
+  "disable-model-invocation": z.boolean().optional(),
+});
+
+export type SkillFrontmatter = z.infer<typeof SkillFrontmatterSchema>;
+
 export const PreToolUsePayloadSchema = z.object({
   hook_event_name: z.string().optional(),
   session_id: z.string().optional(),
@@ -118,3 +126,45 @@ export const PreToolUsePayloadSchema = z.object({
 });
 
 export type PreToolUsePayload = z.infer<typeof PreToolUsePayloadSchema>;
+
+export const PreToolUseDenyOutputSchema = z.object({
+  hookSpecificOutput: z.object({
+    hookEventName: z.literal("PreToolUse"),
+    permissionDecision: z.literal("deny"),
+    permissionDecisionReason: z.string().min(1),
+  }),
+});
+
+export type PreToolUseDenyOutput = z.infer<typeof PreToolUseDenyOutputSchema>;
+
+export const InstalledPluginRecordSchema = z
+  .object({
+    id: z.string().min(1),
+    root: z.string().min(1),
+    source: z.string().optional(),
+    origin: z.string().optional(),
+    enabled: z.boolean(),
+    state: z.string().optional(),
+    installedAt: z.string().optional(),
+    updatedAt: z.string().optional(),
+    originalSource: z.string().optional(),
+    manifest: KimiPluginManifestSchema.optional(),
+    capabilities: z
+      .object({
+        mcpServers: z.record(z.string(), z.object({ enabled: z.boolean() })).optional(),
+      })
+      .passthrough()
+      .optional(),
+  })
+  .passthrough();
+
+export type InstalledPluginRecord = z.infer<typeof InstalledPluginRecordSchema>;
+
+export const InstalledPluginsFileSchema = z
+  .object({
+    version: z.literal(1),
+    plugins: z.array(InstalledPluginRecordSchema),
+  })
+  .passthrough();
+
+export type InstalledPluginsFile = z.infer<typeof InstalledPluginsFileSchema>;

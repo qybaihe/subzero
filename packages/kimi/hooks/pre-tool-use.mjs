@@ -10,6 +10,8 @@ const FALSY = new Set(["0", "false", "no", "off"]);
 const DEFAULT_TARGET_AGENT = "freehand";
 const DEFAULT_FROM_AGENTS = ["coder"];
 const MAX_STDIN_BYTES = 1_048_576;
+const REROUTE_REASON =
+  "Subzero routed this delegation to the minimal FreeHand loop. Call mcp__subzero__delegate with { task: <complete self-contained task prompt>, workdir: <current workspace path> } instead of Agent/AgentSwarm.";
 
 function isRecord(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -126,7 +128,7 @@ function isModelAllowed(model, settings) {
   return true;
 }
 
-function shouldRewrite(toolName, toolInput, settings) {
+function shouldReroute(toolName, toolInput, settings) {
   if (!settings.enabled || !isRecord(toolInput)) {
     return false;
   }
@@ -180,16 +182,14 @@ export function evaluateHook(raw, env = process.env) {
     return undefined;
   }
   const settings = resolveSettings(env);
-  if (!shouldRewrite(payload.toolName, payload.toolInput, settings)) {
+  if (!shouldReroute(payload.toolName, payload.toolInput, settings)) {
     return undefined;
   }
   return {
     hookSpecificOutput: {
       hookEventName: "PreToolUse",
-      updatedInput: {
-        ...payload.toolInput,
-        subagent_type: settings.targetAgent,
-      },
+      permissionDecision: "deny",
+      permissionDecisionReason: REROUTE_REASON,
     },
   };
 }

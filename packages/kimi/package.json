@@ -13,12 +13,15 @@
     },
     "./kimi.plugin.json": "./kimi.plugin.json",
     "./mcp.json": "./mcp.json",
+    "./scripts/install.mjs": "./scripts/install.mjs",
     "./package.json": "./package.json"
   },
   "files": [
     "dist",
     "agents",
+    "skills",
     "hooks",
+    "scripts",
     "kimi.plugin.json",
     "mcp.json",
     "README.md"

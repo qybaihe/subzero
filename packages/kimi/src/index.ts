@@ -1,10 +1,18 @@
 import { readFileSync } from "node:fs";
 import {
   AgentFrontmatterSchema,
+  InstalledPluginsFileSchema,
   KimiPluginManifestSchema,
   McpJsonFileSchema,
+  SkillFrontmatterSchema,
 } from "./manifest.js";
-import type { AgentFrontmatter, KimiPluginManifest, McpJsonFile } from "./manifest.js";
+import type {
+  AgentFrontmatter,
+  InstalledPluginsFile,
+  KimiPluginManifest,
+  McpJsonFile,
+  SkillFrontmatter,
+} from "./manifest.js";
 
 export * from "./manifest.js";
 
@@ -24,7 +32,11 @@ export function parseMcpJsonFile(raw: string): McpJsonFile {
   return McpJsonFileSchema.parse(parseJson(raw, "mcp.json"));
 }
 
-export function parseAgentFrontmatter(yamlBlock: string): AgentFrontmatter {
+export function parseInstalledPluginsFile(raw: string): InstalledPluginsFile {
+  return InstalledPluginsFileSchema.parse(parseJson(raw, "installed.json"));
+}
+
+function parseFlatYaml(yamlBlock: string): Record<string, unknown> {
   const fields: Record<string, unknown> = {};
   let currentListKey: string | undefined;
   for (const rawLine of yamlBlock.split("\n")) {
@@ -57,7 +69,15 @@ export function parseAgentFrontmatter(yamlBlock: string): AgentFrontmatter {
       }
     }
   }
-  return AgentFrontmatterSchema.parse(fields);
+  return fields;
+}
+
+export function parseAgentFrontmatter(yamlBlock: string): AgentFrontmatter {
+  return AgentFrontmatterSchema.parse(parseFlatYaml(yamlBlock));
+}
+
+export function parseSkillFrontmatter(yamlBlock: string): SkillFrontmatter {
+  return SkillFrontmatterSchema.parse(parseFlatYaml(yamlBlock));
 }
 
 export function loadPluginManifest(path: string): KimiPluginManifest {

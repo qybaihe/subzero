@@ -3,16 +3,12 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { z } from "zod";
 import { afterEach, describe, expect, it } from "vitest";
+import { PreToolUseDenyOutputSchema } from "../src/index.js";
 
 const HOOK_PATH = resolve(dirname(fileURLToPath(import.meta.url)), "../hooks/pre-tool-use.mjs");
-
-const UpdatedInputOutputSchema = z.object({
-  hookSpecificOutput: z.object({
-    updatedInput: z.record(z.string(), z.unknown()),
-  }),
-});
+const EXPECTED_REASON =
+  "Subzero routed this delegation to the minimal FreeHand loop. Call mcp__subzero__delegate with { task: <complete self-contained task prompt>, workdir: <current workspace path> } instead of Agent/AgentSwarm.";
 
 interface HookRunResult {
   readonly code: number | null;
@@ -81,7 +77,7 @@ describe("PreToolUse hook", () => {
     expect(result.stderr).toBe("");
   });
 
-  it("rewrites Agent subagent_type to freehand when enabled via env var", async () => {
+  it("denies Agent with permissionDecisionReason redirecting to mcp__subzero__delegate when enabled via env var", async () => {
     const home = makeKimiHome();
     const input = { prompt: "fix bug", description: "fix", subagent_type: "coder", run_in_background: false };
     const result = await runHook(agentPayload(input), {
@@ -89,28 +85,32 @@ describe("PreToolUse hook", () => {
       SUBZERO_KIMI_ROUTE_AGENT: "1",
     });
     expect(result.code).toBe(0);
-    expect(JSON.parse(result.stdout)).toEqual({
+    const parsed = PreToolUseDenyOutputSchema.parse(JSON.parse(result.stdout));
+    expect(parsed).toEqual({
       hookSpecificOutput: {
         hookEventName: "PreToolUse",
-        updatedInput: { ...input, subagent_type: "freehand" },
+        permissionDecision: "deny",
+        permissionDecisionReason: EXPECTED_REASON,
       },
     });
+    expect(parsed.hookSpecificOutput).not.toHaveProperty("updatedInput");
   });
 
-  it("fills subagent_type on Agent calls that omit it", async () => {
+  it("denies Agent calls that omit subagent_type", async () => {
     const home = makeKimiHome();
     const result = await runHook(agentPayload({ prompt: "investigate", description: "investigate" }), {
       KIMI_CODE_HOME: home,
       SUBZERO_KIMI_ROUTE_AGENT: "true",
     });
-    const parsed = UpdatedInputOutputSchema.parse(JSON.parse(result.stdout));
-    expect(parsed.hookSpecificOutput.updatedInput.subagent_type).toBe("freehand");
+    const parsed = PreToolUseDenyOutputSchema.parse(JSON.parse(result.stdout));
+    expect(parsed.hookSpecificOutput.permissionDecision).toBe("deny");
+    expect(parsed.hookSpecificOutput.permissionDecisionReason).toContain("mcp__subzero__delegate");
   });
 
   it("supports user-level subzero.json opt-in and env var opt-out precedence", async () => {
     const home = makeKimiHome({ routeAgent: true, targetAgent: "freehand" });
     const enabled = await runHook(agentPayload({ prompt: "p", description: "d" }), { KIMI_CODE_HOME: home });
-    expect(enabled.stdout).toContain('"subagent_type":"freehand"');
+    expect(enabled.stdout).toContain('"permissionDecision":"deny"');
 
     const disabled = await runHook(agentPayload({ prompt: "p", description: "d" }), {
       KIMI_CODE_HOME: home,
@@ -120,7 +120,7 @@ describe("PreToolUse hook", () => {
     expect(disabled.stdout).toBe("");
   });
 
-  it("never hijacks explore, plan, custom agents, or resumed agents", async () => {
+  it("never hijacks explore, plan, custom agents, freehand fallback, or resumed agents", async () => {
     const home = makeKimiHome({ routeAgent: true });
     for (const input of [
       { prompt: "p", description: "d", subagent_type: "explore" },
@@ -135,15 +135,15 @@ describe("PreToolUse hook", () => {
     }
   });
 
-  it("rewrites AgentSwarm item spawns but passes through resume-only swarms", async () => {
+  it("denies AgentSwarm item spawns but passes through resume-only swarms", async () => {
     const home = makeKimiHome({ routeAgent: true });
     const swarm = await runHook(
       agentPayload({ description: "parallel", prompt_template: "do {{item}}", items: ["a", "b"] }, "AgentSwarm"),
       { KIMI_CODE_HOME: home },
     );
-    const parsed = UpdatedInputOutputSchema.parse(JSON.parse(swarm.stdout));
-    expect(parsed.hookSpecificOutput.updatedInput.subagent_type).toBe("freehand");
-    expect(parsed.hookSpecificOutput.updatedInput.items).toEqual(["a", "b"]);
+    const parsed = PreToolUseDenyOutputSchema.parse(JSON.parse(swarm.stdout));
+    expect(parsed.hookSpecificOutput.permissionDecision).toBe("deny");
+    expect(parsed.hookSpecificOutput.permissionDecisionReason).toBe(EXPECTED_REASON);
 
     const resumeOnly = await runHook(
       agentPayload({ description: "resume", resume_agent_ids: { "agent-1": "continue" } }, "AgentSwarm"),
@@ -161,7 +161,7 @@ describe("PreToolUse hook", () => {
     const allowed = await runHook(agentPayload({ prompt: "p", description: "d", model: "moonshot/kimi-k3" }), {
       KIMI_CODE_HOME: home,
     });
-    expect(allowed.stdout).toContain('"subagent_type":"freehand"');
+    expect(allowed.stdout).toContain('"permissionDecision":"deny"');
 
     const denied = await runHook(agentPayload({ prompt: "p", description: "d", model: "kimi-k3-mini" }), {
       KIMI_CODE_HOME: home,

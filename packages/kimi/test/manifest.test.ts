@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { accessSync, constants, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -12,6 +12,7 @@ import {
   parseAgentFrontmatter,
   parseKimiPluginManifest,
   parseMcpJsonFile,
+  parseSkillFrontmatter,
 } from "../src/index.js";
 
 const PLUGIN_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -171,11 +172,12 @@ describe("@subzero/kimi plugin manifest", () => {
     }
   });
 
-  it("declares valid agents, hooks, and mcpServers in kimi.plugin.json", () => {
+  it("declares valid agents, skills, hooks, and mcpServers in kimi.plugin.json", () => {
     const raw = readFileSync(join(PLUGIN_ROOT, "kimi.plugin.json"), "utf8");
     const manifest = parseKimiPluginManifest(raw);
     expect(manifest.name).toBe("subzero");
     expect(manifest.agents).toBe("./agents/");
+    expect(manifest.skills).toBe("./skills");
     expect(manifest.hooks).toEqual([
       {
         event: "PreToolUse",
@@ -243,13 +245,40 @@ describe("@subzero/kimi plugin manifest", () => {
     expect(body).not.toContain("${base_prompt}");
   });
 
-  it("ships an executable zero-dependency PreToolUse hook", () => {
-    const hookPath = join(PLUGIN_ROOT, "hooks/pre-tool-use.mjs");
-    const source = readFileSync(hookPath, "utf8");
-    const imports = [...source.matchAll(/from\s+["']([^"']+)["']/g)].map((m) => m[1]);
-    expect(imports.length).toBeGreaterThan(0);
-    for (const specifier of imports) {
-      expect(specifier?.startsWith("node:")).toBe(true);
-    }
+  it("declares the freehand skill with valid frontmatter and mcp__subzero__delegate instructions", () => {
+    const raw = readFileSync(join(PLUGIN_ROOT, "skills/freehand/SKILL.md"), "utf8");
+    const match = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(raw);
+    expect(match).not.toBeNull();
+    const frontmatter = parseSkillFrontmatter(match?.[1] ?? "");
+    const body = (match?.[2] ?? "").trim();
+    expect(frontmatter.name).toBe("freehand");
+    expect(frontmatter.description).toContain("mcp__subzero__delegate");
+    expect(body).toContain("mcp__subzero__delegate");
+    expect(body).toContain('"workdir"');
+    expect(body).toContain('"task"');
+    expect(body).toContain("@subzero/core");
+    expect(body).toContain('subagent_type="freehand"');
+    expect(() => parseSkillFrontmatter("description: missing name")).toThrow();
   });
+
+  it("includes skills and scripts in package.json files", () => {
+    const pkg = PackageJsonSchema.parse(JSON.parse(readFileSync(join(PLUGIN_ROOT, "package.json"), "utf8")));
+    expect(pkg.files).toContain("skills");
+    expect(pkg.files).toContain("scripts");
+  });
+
+  it.each(["hooks/pre-tool-use.mjs", "scripts/install.mjs"])(
+    "ships %s as an executable zero-dependency Node script",
+    (relativePath) => {
+      const scriptPath = join(PLUGIN_ROOT, relativePath);
+      const source = readFileSync(scriptPath, "utf8");
+      expect(source.startsWith("#!/usr/bin/env node\n")).toBe(true);
+      expect(() => accessSync(scriptPath, constants.X_OK)).not.toThrow();
+      const imports = [...source.matchAll(/from\s+["']([^"']+)["']/g)].map((m) => m[1]);
+      expect(imports.length).toBeGreaterThan(0);
+      for (const specifier of imports) {
+        expect(specifier?.startsWith("node:")).toBe(true);
+      }
+    },
+  );
 });

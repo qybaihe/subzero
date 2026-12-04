@@ -1,14 +1,14 @@
 <div align="center">
 
-[English](../../README.md) · [简体中文](README_zh.md) · [繁體中文](README_zh-TW.md) · [日本語](README_ja.md) · [한국어](README_ko.md) · [Türkçe](README_tr.md) · [Русский](README_ru.md) · [Tiếng Việt](README_vi.md) · [ไทย](README_th.md) · **Deutsch** · [Español](README_es.md) · [Français](README_fr.md) · [Українська](README_uk.md) · [Polski](README_pl.md) · [Português (Brasil)](README_pt-BR.md) · [العربية](README_ar.md) · [فارسی](README_fa.md) · [Bahasa Indonesia](README_id.md) · [Italiano](README_it.md) · [Ελληνικά](README_el.md) · [മലയാളം](README_ml.md) · [Roman Urdu](README_ur-Latn.md) · [Română](README_ro.md)
+<img src="../assets/logo.svg" alt="Sub Zero logo" width="96" />
 
-<br />
+# Sub Zero
 
-<img src="../assets/subzero-banner.svg" alt="Sub Zero banner" width="100%" />
+**Mensch in der Hauptschleife. Subagenten auf einer einzigen Shell.**
+Subagenten mit minimaler Schleife für DeepSeek Harness, Pi, Kimi Code und OpenAI Codex, alle auf einem gemeinsamen TypeScript-Kern.
 
-# Sub Zero: Subagenten mit minimaler Schleife für Coding-Agenten
-
-**Ihr Hauptagent bleibt interaktiv, während Subagenten unbeaufsichtigt auf einer einzigen Shell mit selbstverwaltetem Speicher und einer Live-Verbrauchsanzeige arbeiten.**
+**94.4% Erfolgsquote · 83% weniger Eingabe-Tokens · 58% geringere Kosten**
+<sub>Gemessen auf Kimi K3.1 Pro über 36 reale Subagenten-Läufe. <a href="#-benchmarks">Benchmarks ansehen ↓</a></sub>
 
 <a href="https://github.com/qybaihe/subzero/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/qybaihe/subzero/ci.yml?branch=main&style=for-the-badge&label=CI" /></a>
 <a href="#-installation--start-mit-einem-befehl"><img alt="Unterstützte Hosts" src="https://img.shields.io/badge/Hosts-DSH_·_Pi_·_Kimi_·_Codex-0ea5e9?style=for-the-badge" /></a>
@@ -16,6 +16,12 @@
 <a href="../../LICENSE"><img alt="Lizenz" src="https://img.shields.io/badge/License-MIT-38bdf8?style=for-the-badge" /></a>
 
 </div>
+
+[English](../../README.md) · [简体中文](README_zh.md) · [繁體中文](README_zh-TW.md) · [日本語](README_ja.md) · [한국어](README_ko.md) · [Türkçe](README_tr.md) · [Русский](README_ru.md) · [Tiếng Việt](README_vi.md) · [ไทย](README_th.md) · **Deutsch** · [Español](README_es.md) · [Français](README_fr.md) · [Українська](README_uk.md) · [Polski](README_pl.md) · [Português (Brasil)](README_pt-BR.md) · [العربية](README_ar.md) · [فارسی](README_fa.md) · [Bahasa Indonesia](README_id.md) · [Italiano](README_it.md) · [Ελληνικά](README_el.md) · [മലയാളം](README_ml.md) · [Roman Urdu](README_ur-Latn.md) · [Română](README_ro.md)
+
+<p align="center">
+  <img src="../assets/subzero-banner.svg" alt="Sub Zero banner" width="100%" />
+</p>
 
 **Sub Zero** gibt den Subagenten Ihres Coding-Agenten eine einzige Shell, die Kontrolle über ihren eigenen Speicher und eine Live-Verbrauchsanzeige. Ihr Hauptagent behält seine gewohnten Werkzeuge, Rückfragen und Genehmigungen. Delegierte Subagenten arbeiten unbeaufsichtigt auf einem gemeinsamen TypeScript-Kern (`@subzero/core`).
 

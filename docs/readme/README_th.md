@@ -1,14 +1,14 @@
 <div align="center">
 
-[English](../../README.md) · [简体中文](README_zh.md) · [繁體中文](README_zh-TW.md) · [日本語](README_ja.md) · [한국어](README_ko.md) · [Türkçe](README_tr.md) · [Русский](README_ru.md) · [Tiếng Việt](README_vi.md) · **ไทย** · [Deutsch](README_de.md) · [Español](README_es.md) · [Français](README_fr.md) · [Українська](README_uk.md) · [Polski](README_pl.md) · [Português (Brasil)](README_pt-BR.md) · [العربية](README_ar.md) · [فارسی](README_fa.md) · [Bahasa Indonesia](README_id.md) · [Italiano](README_it.md) · [Ελληνικά](README_el.md) · [മലയാളം](README_ml.md) · [Roman Urdu](README_ur-Latn.md) · [Română](README_ro.md)
+<img src="../assets/logo.svg" alt="Sub Zero logo" width="96" />
 
-<br />
+# Sub Zero
 
-<img src="../assets/subzero-banner.svg" alt="Sub Zero banner" width="100%" />
+**มนุษย์อยู่ในลูปหลัก ซับเอเจนต์ทำงานบน shell เดียว**
+ซับเอเจนต์แบบลูปขั้นต่ำสำหรับ DeepSeek Harness, Pi, Kimi Code และ OpenAI Codex ทั้งหมดบน TypeScript core ตัวเดียวกัน
 
-# Sub Zero: ซับเอเจนต์แบบลูปขั้นต่ำสำหรับเอเจนต์เขียนโค้ด
-
-**เอเจนต์หลักของคุณยังคงโต้ตอบได้ตามปกติ ขณะที่ซับเอเจนต์ทำงานอัตโนมัติบน shell เดียว พร้อมจัดการหน่วยความจำของตัวเองและมีตัววัดการใช้งานแบบเรียลไทม์**
+**อัตราการผ่าน 94.4% · ลด input token ลง 83% · ต้นทุนต่ำลง 58%**
+<sub>วัดผลบน Kimi K3.1 Pro จากการรันซับเอเจนต์จริง 36 ครั้ง <a href="#-ผลการทดสอบประสิทธิภาพ">ดูผลการทดสอบ ↓</a></sub>
 
 <a href="https://github.com/qybaihe/subzero/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/qybaihe/subzero/ci.yml?branch=main&style=for-the-badge&label=CI" /></a>
 <a href="#-ติดตั้งและเริ่มใช้งานด้วยคำสั่งเดียว"><img alt="โฮสต์ที่รองรับ" src="https://img.shields.io/badge/Hosts-DSH_·_Pi_·_Kimi_·_Codex-0ea5e9?style=for-the-badge" /></a>
@@ -16,6 +16,12 @@
 <a href="../../LICENSE"><img alt="สัญญาอนุญาต" src="https://img.shields.io/badge/License-MIT-38bdf8?style=for-the-badge" /></a>
 
 </div>
+
+[English](../../README.md) · [简体中文](README_zh.md) · [繁體中文](README_zh-TW.md) · [日本語](README_ja.md) · [한국어](README_ko.md) · [Türkçe](README_tr.md) · [Русский](README_ru.md) · [Tiếng Việt](README_vi.md) · **ไทย** · [Deutsch](README_de.md) · [Español](README_es.md) · [Français](README_fr.md) · [Українська](README_uk.md) · [Polski](README_pl.md) · [Português (Brasil)](README_pt-BR.md) · [العربية](README_ar.md) · [فارسی](README_fa.md) · [Bahasa Indonesia](README_id.md) · [Italiano](README_it.md) · [Ελληνικά](README_el.md) · [മലയാളം](README_ml.md) · [Roman Urdu](README_ur-Latn.md) · [Română](README_ro.md)
+
+<p align="center">
+  <img src="../assets/subzero-banner.svg" alt="Sub Zero banner" width="100%" />
+</p>
 
 **Sub Zero** มอบ shell เพียงหนึ่งเดียว ความสามารถในการจัดการหน่วยความจำของตัวเอง และตัววัดการใช้งานแบบเรียลไทม์ให้กับซับเอเจนต์ของเอเจนต์เขียนโค้ดของคุณ เอเจนต์หลักของคุณยังคงมีเครื่องมือ การถามคำถาม และการขออนุมัติตามปกติ ซับเอเจนต์ที่ได้รับมอบหมายจะทำงานอัตโนมัติโดยไม่ต้องมีผู้ควบคุมบน TypeScript core ตัวเดียวกัน (`@subzero/core`)
 

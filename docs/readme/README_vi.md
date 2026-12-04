@@ -1,14 +1,14 @@
 <div align="center">
 
-[English](../../README.md) · [简体中文](README_zh.md) · [繁體中文](README_zh-TW.md) · [日本語](README_ja.md) · [한국어](README_ko.md) · [Türkçe](README_tr.md) · [Русский](README_ru.md) · **Tiếng Việt** · [ไทย](README_th.md) · [Deutsch](README_de.md) · [Español](README_es.md) · [Français](README_fr.md) · [Українська](README_uk.md) · [Polski](README_pl.md) · [Português (Brasil)](README_pt-BR.md) · [العربية](README_ar.md) · [فارسی](README_fa.md) · [Bahasa Indonesia](README_id.md) · [Italiano](README_it.md) · [Ελληνικά](README_el.md) · [മലയാളം](README_ml.md) · [Roman Urdu](README_ur-Latn.md) · [Română](README_ro.md)
+<img src="../assets/logo.svg" alt="Sub Zero logo" width="96" />
 
-<br />
+# Sub Zero
 
-<img src="../assets/subzero-banner.svg" alt="Sub Zero banner" width="100%" />
+**Con người trong vòng lặp chính. Subagent trên một shell duy nhất.**
+Subagent vòng lặp tối giản cho DeepSeek Harness, Pi, Kimi Code và OpenAI Codex, tất cả chạy trên một lõi TypeScript dùng chung.
 
-# Sub Zero: Subagent vòng lặp tối giản cho coding agent
-
-**Agent chính của bạn vẫn tương tác như thường lệ, trong khi các subagent tự vận hành trên một shell duy nhất với bộ nhớ tự quản lý và bộ đo mức sử dụng trực tiếp.**
+**94.4% tỷ lệ đạt · 83% ít token đầu vào hơn · 58% chi phí thấp hơn**
+<sub>Đo trên Kimi K3.1 Pro qua 36 lần chạy subagent thực tế. <a href="#-kết-quả-đo-hiệu-năng">Xem kết quả đo ↓</a></sub>
 
 <a href="https://github.com/qybaihe/subzero/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/qybaihe/subzero/ci.yml?branch=main&style=for-the-badge&label=CI" /></a>
 <a href="#-cài-đặt--khởi-chạy-bằng-một-dòng-lệnh"><img alt="Host được hỗ trợ" src="https://img.shields.io/badge/Hosts-DSH_·_Pi_·_Kimi_·_Codex-0ea5e9?style=for-the-badge" /></a>
@@ -16,6 +16,12 @@
 <a href="../../LICENSE"><img alt="Giấy phép" src="https://img.shields.io/badge/License-MIT-38bdf8?style=for-the-badge" /></a>
 
 </div>
+
+[English](../../README.md) · [简体中文](README_zh.md) · [繁體中文](README_zh-TW.md) · [日本語](README_ja.md) · [한국어](README_ko.md) · [Türkçe](README_tr.md) · [Русский](README_ru.md) · **Tiếng Việt** · [ไทย](README_th.md) · [Deutsch](README_de.md) · [Español](README_es.md) · [Français](README_fr.md) · [Українська](README_uk.md) · [Polski](README_pl.md) · [Português (Brasil)](README_pt-BR.md) · [العربية](README_ar.md) · [فارسی](README_fa.md) · [Bahasa Indonesia](README_id.md) · [Italiano](README_it.md) · [Ελληνικά](README_el.md) · [മലയാളം](README_ml.md) · [Roman Urdu](README_ur-Latn.md) · [Română](README_ro.md)
+
+<p align="center">
+  <img src="../assets/subzero-banner.svg" alt="Sub Zero banner" width="100%" />
+</p>
 
 **Sub Zero** trao cho các subagent của coding agent một shell duy nhất, quyền tự quản lý bộ nhớ và một bộ đo mức sử dụng trực tiếp. Agent chính của bạn vẫn giữ nguyên các công cụ, câu hỏi và luồng phê duyệt quen thuộc. Các subagent được ủy quyền sẽ chạy tự động không cần giám sát trên một lõi TypeScript dùng chung (`@subzero/core`).
 

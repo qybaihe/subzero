@@ -1,14 +1,14 @@
 <div align="center">
 
-[English](../../README.md) · [简体中文](README_zh.md) · [繁體中文](README_zh-TW.md) · [日本語](README_ja.md) · **한국어** · [Türkçe](README_tr.md) · [Русский](README_ru.md) · [Tiếng Việt](README_vi.md) · [ไทย](README_th.md) · [Deutsch](README_de.md) · [Español](README_es.md) · [Français](README_fr.md) · [Українська](README_uk.md) · [Polski](README_pl.md) · [Português (Brasil)](README_pt-BR.md) · [العربية](README_ar.md) · [فارسی](README_fa.md) · [Bahasa Indonesia](README_id.md) · [Italiano](README_it.md) · [Ελληνικά](README_el.md) · [മലയാളം](README_ml.md) · [Roman Urdu](README_ur-Latn.md) · [Română](README_ro.md)
+<img src="../assets/logo.svg" alt="Sub Zero logo" width="96" />
 
-<br />
+# Sub Zero
 
-<img src="../assets/subzero-banner.svg" alt="Sub Zero banner" width="100%" />
+**사람은 메인 루프에, 서브에이전트는 하나의 셸에서.**
+DeepSeek Harness, Pi, Kimi Code, OpenAI Codex를 위한 미니멀 루프 서브에이전트. 모두 하나의 공유 TypeScript 코어 위에서 실행됩니다.
 
-# Sub Zero: 자율 실행 서브에이전트
-
-### **메인 에이전트는 대화에 집중하고, 서브에이전트는 알아서 끝까지 처리합니다.**
+**94.4% 통과율 · 입력 토큰 83% 감소 · 비용 58% 절감**
+<sub>Kimi K3.1 Pro에서 36회의 실제 서브에이전트 실행을 기준으로 측정했습니다. <a href="#-벤치마크">벤치마크 보기 ↓</a></sub>
 
   <a href="https://github.com/qybaihe/subzero/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/qybaihe/subzero/ci.yml?branch=main&style=for-the-badge&label=CI" /></a>
   <a href="#-한-줄-설치-및-시작"><img alt="지원 호스트" src="https://img.shields.io/badge/지원_호스트-DSH_·_Pi_·_Kimi_·_Codex-0ea5e9?style=for-the-badge" /></a>
@@ -16,6 +16,12 @@
   <a href="../../LICENSE"><img alt="라이선스" src="https://img.shields.io/badge/라이선스-MIT-38bdf8?style=for-the-badge" /></a>
 
 </div>
+
+[English](../../README.md) · [简体中文](README_zh.md) · [繁體中文](README_zh-TW.md) · [日本語](README_ja.md) · **한국어** · [Türkçe](README_tr.md) · [Русский](README_ru.md) · [Tiếng Việt](README_vi.md) · [ไทย](README_th.md) · [Deutsch](README_de.md) · [Español](README_es.md) · [Français](README_fr.md) · [Українська](README_uk.md) · [Polski](README_pl.md) · [Português (Brasil)](README_pt-BR.md) · [العربية](README_ar.md) · [فارسی](README_fa.md) · [Bahasa Indonesia](README_id.md) · [Italiano](README_it.md) · [Ελληνικά](README_el.md) · [മലയാളം](README_ml.md) · [Roman Urdu](README_ur-Latn.md) · [Română](README_ro.md)
+
+<p align="center">
+  <img src="../assets/subzero-banner.svg" alt="Sub Zero banner" width="100%" />
+</p>
 
 **Sub Zero**는 코딩 에이전트의 서브에이전트에 단일 셸, 자체 메모리 관리 권한, 실시간 사용량 미터를 제공합니다. 메인 에이전트는 기존의 도구, 질문, 승인 절차를 그대로 유지합니다. 위임된 서브에이전트는 하나의 공유 TypeScript 코어(`@subzero/core`) 위에서 무인으로 실행됩니다.
 

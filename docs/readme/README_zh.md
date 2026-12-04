@@ -1,14 +1,14 @@
 <div align="center">
 
-[English](../../README.md) · **简体中文** · [繁體中文](README_zh-TW.md) · [日本語](README_ja.md) · [한국어](README_ko.md) · [Türkçe](README_tr.md) · [Русский](README_ru.md) · [Tiếng Việt](README_vi.md) · [ไทย](README_th.md) · [Deutsch](README_de.md) · [Español](README_es.md) · [Français](README_fr.md) · [Українська](README_uk.md) · [Polski](README_pl.md) · [Português (Brasil)](README_pt-BR.md) · [العربية](README_ar.md) · [فارسی](README_fa.md) · [Bahasa Indonesia](README_id.md) · [Italiano](README_it.md) · [Ελληνικά](README_el.md) · [മലയാളം](README_ml.md) · [Roman Urdu](README_ur-Latn.md) · [Română](README_ro.md)
+<img src="../assets/logo.svg" alt="Sub Zero logo" width="96" />
 
-<br />
+# Sub Zero
 
-<img src="../assets/subzero-banner.svg" alt="Sub Zero banner" width="100%" />
+**人类留在主循环中，子代理跑在同一个 Shell 上。**
+为 DeepSeek Harness、Pi、Kimi Code 和 OpenAI Codex 提供极简循环的子代理，全部运行在同一个共享的 TypeScript 核心之上。
 
-# Sub Zero: 放手式子代理
-
-### **主代理保留人类交互，子代理彻底放手去干。**
+**94.4% 通过率 · 输入 Token 减少 83% · 成本降低 58%**
+<sub>基于 Kimi K3.1 Pro、36 次真实子代理运行实测。<a href="#-基准测试">查看基准测试 ↓</a></sub>
 
   <a href="https://github.com/qybaihe/subzero/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/qybaihe/subzero/ci.yml?branch=main&style=for-the-badge&label=CI" /></a>
   <a href="#-一行命令安装并启动"><img alt="支持宿主" src="https://img.shields.io/badge/支持宿主-DSH_·_Pi_·_Kimi_·_Codex-0ea5e9?style=for-the-badge" /></a>
@@ -16,6 +16,12 @@
   <a href="../../LICENSE"><img alt="开源协议" src="https://img.shields.io/badge/开源协议-MIT-38bdf8?style=for-the-badge" /></a>
 
 </div>
+
+[English](../../README.md) · **简体中文** · [繁體中文](README_zh-TW.md) · [日本語](README_ja.md) · [한국어](README_ko.md) · [Türkçe](README_tr.md) · [Русский](README_ru.md) · [Tiếng Việt](README_vi.md) · [ไทย](README_th.md) · [Deutsch](README_de.md) · [Español](README_es.md) · [Français](README_fr.md) · [Українська](README_uk.md) · [Polski](README_pl.md) · [Português (Brasil)](README_pt-BR.md) · [العربية](README_ar.md) · [فارسی](README_fa.md) · [Bahasa Indonesia](README_id.md) · [Italiano](README_it.md) · [Ελληνικά](README_el.md) · [മലയാളം](README_ml.md) · [Roman Urdu](README_ur-Latn.md) · [Română](README_ro.md)
+
+<p align="center">
+  <img src="../assets/subzero-banner.svg" alt="Sub Zero banner" width="100%" />
+</p>
 
 **Sub Zero** 为你的编码代理的子代理提供单一 Shell、自主记忆管理以及实时用量计量表。主代理保留原有的工具、提问与审批流程。被委派的子代理在同一个共享的 TypeScript 核心（`@subzero/core`）上无人值守运行。
 

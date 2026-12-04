@@ -1,14 +1,14 @@
 <div align="center">
 
-[English](../../README.md) · [简体中文](README_zh.md) · [繁體中文](README_zh-TW.md) · [日本語](README_ja.md) · [한국어](README_ko.md) · [Türkçe](README_tr.md) · **Русский** · [Tiếng Việt](README_vi.md) · [ไทย](README_th.md) · [Deutsch](README_de.md) · [Español](README_es.md) · [Français](README_fr.md) · [Українська](README_uk.md) · [Polski](README_pl.md) · [Português (Brasil)](README_pt-BR.md) · [العربية](README_ar.md) · [فارسی](README_fa.md) · [Bahasa Indonesia](README_id.md) · [Italiano](README_it.md) · [Ελληνικά](README_el.md) · [മലയാളം](README_ml.md) · [Roman Urdu](README_ur-Latn.md) · [Română](README_ro.md)
+<img src="../assets/logo.svg" alt="Sub Zero logo" width="96" />
 
-<br />
+# Sub Zero
 
-<img src="../assets/subzero-banner.svg" alt="Sub Zero banner" width="100%" />
+**Человек в главном цикле. Субагенты в одной оболочке.**
+Минималистичные субагенты для DeepSeek Harness, Pi, Kimi Code и OpenAI Codex, работающие на едином общем ядре TypeScript.
 
-# Sub Zero: Автономные субагенты
-
-### **Главный агент остаётся в диалоге с человеком, а субагенты работают полностью самостоятельно.**
+**94.4% успешных проходов · на 83% меньше входных токенов · на 58% ниже стоимость**
+<sub>Замерено на Kimi K3.1 Pro по 36 реальным запускам субагентов. <a href="#-бенчмарки">Смотрите бенчмарки ↓</a></sub>
 
   <a href="https://github.com/qybaihe/subzero/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/qybaihe/subzero/ci.yml?branch=main&style=for-the-badge&label=CI" /></a>
   <a href="#-установка-и-запуск-одной-строкой"><img alt="Хосты" src="https://img.shields.io/badge/Хосты-DSH_·_Pi_·_Kimi_·_Codex-0ea5e9?style=for-the-badge" /></a>
@@ -16,6 +16,12 @@
   <a href="../../LICENSE"><img alt="Лицензия" src="https://img.shields.io/badge/Лицензия-MIT-38bdf8?style=for-the-badge" /></a>
 
 </div>
+
+[English](../../README.md) · [简体中文](README_zh.md) · [繁體中文](README_zh-TW.md) · [日本語](README_ja.md) · [한국어](README_ko.md) · [Türkçe](README_tr.md) · **Русский** · [Tiếng Việt](README_vi.md) · [ไทย](README_th.md) · [Deutsch](README_de.md) · [Español](README_es.md) · [Français](README_fr.md) · [Українська](README_uk.md) · [Polski](README_pl.md) · [Português (Brasil)](README_pt-BR.md) · [العربية](README_ar.md) · [فارسی](README_fa.md) · [Bahasa Indonesia](README_id.md) · [Italiano](README_it.md) · [Ελληνικά](README_el.md) · [മലയാളം](README_ml.md) · [Roman Urdu](README_ur-Latn.md) · [Română](README_ro.md)
+
+<p align="center">
+  <img src="../assets/subzero-banner.svg" alt="Sub Zero banner" width="100%" />
+</p>
 
 **Sub Zero** даёт субагентам вашего кодового агента единую оболочку (shell), управление собственной памятью и счётчик использования в реальном времени. Главный агент сохраняет свои обычные инструменты, вопросы и подтверждения. Делегированные субагенты работают без участия человека на едином общем ядре TypeScript (`@subzero/core`).
 

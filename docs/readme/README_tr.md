@@ -1,14 +1,14 @@
 <div align="center">
 
-[English](../../README.md) · [简体中文](README_zh.md) · [繁體中文](README_zh-TW.md) · [日本語](README_ja.md) · [한국어](README_ko.md) · **Türkçe** · [Русский](README_ru.md) · [Tiếng Việt](README_vi.md) · [ไทย](README_th.md) · [Deutsch](README_de.md) · [Español](README_es.md) · [Français](README_fr.md) · [Українська](README_uk.md) · [Polski](README_pl.md) · [Português (Brasil)](README_pt-BR.md) · [العربية](README_ar.md) · [فارسی](README_fa.md) · [Bahasa Indonesia](README_id.md) · [Italiano](README_it.md) · [Ελληνικά](README_el.md) · [മലയാളം](README_ml.md) · [Roman Urdu](README_ur-Latn.md) · [Română](README_ro.md)
+<img src="../assets/logo.svg" alt="Sub Zero logo" width="96" />
 
-<br />
+# Sub Zero
 
-<img src="../assets/subzero-banner.svg" alt="Sub Zero banner" width="100%" />
+**İnsan ana döngüde kalır, alt ajanlar tek bir kabukta çalışır.**
+DeepSeek Harness, Pi, Kimi Code ve OpenAI Codex için minimal döngülü alt ajanlar; hepsi tek bir paylaşılan TypeScript çekirdeği üzerinde çalışır.
 
-# Sub Zero: Serbest Çalışan Alt Ajanlar
-
-### **Ana ajan insan etkileşimini sürdürür, alt ajanlar işi tamamen devralır.**
+**94.4% başarı oranı · 83% daha az girdi tokeni · 58% daha düşük maliyet**
+<sub>Kimi K3.1 Pro üzerinde 36 gerçek alt ajan çalıştırmasıyla ölçülmüştür. <a href="#-kıyaslamalar">Kıyaslamalara bakın ↓</a></sub>
 
   <a href="https://github.com/qybaihe/subzero/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/qybaihe/subzero/ci.yml?branch=main&style=for-the-badge&label=CI" /></a>
   <a href="#-tek-satırla-kurulum-ve-başlatma"><img alt="Ana Ortamlar" src="https://img.shields.io/badge/Ana_Ortamlar-DSH_·_Pi_·_Kimi_·_Codex-0ea5e9?style=for-the-badge" /></a>
@@ -16,6 +16,12 @@
   <a href="../../LICENSE"><img alt="Lisans" src="https://img.shields.io/badge/Lisans-MIT-38bdf8?style=for-the-badge" /></a>
 
 </div>
+
+[English](../../README.md) · [简体中文](README_zh.md) · [繁體中文](README_zh-TW.md) · [日本語](README_ja.md) · [한국어](README_ko.md) · **Türkçe** · [Русский](README_ru.md) · [Tiếng Việt](README_vi.md) · [ไทย](README_th.md) · [Deutsch](README_de.md) · [Español](README_es.md) · [Français](README_fr.md) · [Українська](README_uk.md) · [Polski](README_pl.md) · [Português (Brasil)](README_pt-BR.md) · [العربية](README_ar.md) · [فارسی](README_fa.md) · [Bahasa Indonesia](README_id.md) · [Italiano](README_it.md) · [Ελληνικά](README_el.md) · [മലയാളം](README_ml.md) · [Roman Urdu](README_ur-Latn.md) · [Română](README_ro.md)
+
+<p align="center">
+  <img src="../assets/subzero-banner.svg" alt="Sub Zero banner" width="100%" />
+</p>
 
 **Sub Zero**, kodlama ajanınızın alt ajanlarına tek bir kabuk (shell), kendi belleklerini yönetme yetkisi ve canlı bir kullanım göstergesi sağlar. Ana ajanınız normal araçlarını, sorularını ve onaylarını korur. Görev devredilen alt ajanlar, paylaşılan tek bir TypeScript çekirdeği (`@subzero/core`) üzerinde insan müdahalesi olmadan çalışır.
 

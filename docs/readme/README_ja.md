@@ -1,14 +1,14 @@
 <div align="center">
 
-[English](../../README.md) · [简体中文](README_zh.md) · [繁體中文](README_zh-TW.md) · **日本語** · [한국어](README_ko.md) · [Türkçe](README_tr.md) · [Русский](README_ru.md) · [Tiếng Việt](README_vi.md) · [ไทย](README_th.md) · [Deutsch](README_de.md) · [Español](README_es.md) · [Français](README_fr.md) · [Українська](README_uk.md) · [Polski](README_pl.md) · [Português (Brasil)](README_pt-BR.md) · [العربية](README_ar.md) · [فارسی](README_fa.md) · [Bahasa Indonesia](README_id.md) · [Italiano](README_it.md) · [Ελληνικά](README_el.md) · [മലയാളം](README_ml.md) · [Roman Urdu](README_ur-Latn.md) · [Română](README_ro.md)
+<img src="../assets/logo.svg" alt="Sub Zero logo" width="96" />
 
-<br />
+# Sub Zero
 
-<img src="../assets/subzero-banner.svg" alt="Sub Zero banner" width="100%" />
+**人間はメインループに。サブエージェントは1つのシェルで。**
+DeepSeek Harness、Pi、Kimi Code、OpenAI Codex 向けのミニマルループなサブエージェント。すべて1つの共有 TypeScript コアで動作します。
 
-# Sub Zero: フリーハンドなサブエージェント
-
-### **メインエージェントは対話をそのままに、サブエージェントには自由にやらせる。**
+**94.4% 合格率 · 入力トークン 83% 削減 · コスト 58% 削減**
+<sub>Kimi K3.1 Pro 上の 36 回の実際のサブエージェント実行で計測。<a href="#-ベンチマーク">ベンチマークを見る ↓</a></sub>
 
   <a href="https://github.com/qybaihe/subzero/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/qybaihe/subzero/ci.yml?branch=main&style=for-the-badge&label=CI" /></a>
   <a href="#-ワンラインでインストールして起動"><img alt="対応ホスト" src="https://img.shields.io/badge/対応ホスト-DSH_·_Pi_·_Kimi_·_Codex-0ea5e9?style=for-the-badge" /></a>
@@ -16,6 +16,12 @@
   <a href="../../LICENSE"><img alt="ライセンス" src="https://img.shields.io/badge/ライセンス-MIT-38bdf8?style=for-the-badge" /></a>
 
 </div>
+
+[English](../../README.md) · [简体中文](README_zh.md) · [繁體中文](README_zh-TW.md) · **日本語** · [한국어](README_ko.md) · [Türkçe](README_tr.md) · [Русский](README_ru.md) · [Tiếng Việt](README_vi.md) · [ไทย](README_th.md) · [Deutsch](README_de.md) · [Español](README_es.md) · [Français](README_fr.md) · [Українська](README_uk.md) · [Polski](README_pl.md) · [Português (Brasil)](README_pt-BR.md) · [العربية](README_ar.md) · [فارسی](README_fa.md) · [Bahasa Indonesia](README_id.md) · [Italiano](README_it.md) · [Ελληνικά](README_el.md) · [മലയാളം](README_ml.md) · [Roman Urdu](README_ur-Latn.md) · [Română](README_ro.md)
+
+<p align="center">
+  <img src="../assets/subzero-banner.svg" alt="Sub Zero banner" width="100%" />
+</p>
 
 **Sub Zero** は、コーディングエージェントのサブエージェントに単一のシェル、自身のメモリ管理、およびリアルタイムの使用量メーターを提供します。メインエージェントは通常のツール、質問、承認フローをそのまま維持します。委任されたサブエージェントは、共有の TypeScript コア（`@subzero/core`）上で無人で実行されます。
 

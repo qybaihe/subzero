@@ -91,7 +91,11 @@ curl -fsSL https://raw.githubusercontent.com/qybaihe/subzero/main/scripts/instal
 ## 🧠 작동 방식
 
 <p align="center">
-  <img src="../assets/subzero-architecture.svg" alt="Subzero architecture diagram" width="100%" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../assets/subzero-architecture-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="../assets/subzero-architecture-light.svg" />
+    <img src="../assets/subzero-architecture-light.svg" alt="Subzero waterline architecture diagram" width="100%" />
+  </picture>
 </p>
 
 | 호스트 | 도구 이름 | 표시되는 내용 |

@@ -13,7 +13,7 @@ let errors = 0;
 
 for (const file of readmeFiles) {
   const text = readFileSync(file, "utf8");
-  for (const match of text.matchAll(/\]\(([^)]+)\)|src="([^"]+)"/g)) {
+  for (const match of text.matchAll(/\]\(([^)]+)\)|(?:src|srcset)="([^"]+)"/g)) {
     const raw = match[1] ?? match[2];
     if (!raw || /^(https?:|mailto:|#|data:)/.test(raw)) continue;
     const clean = raw.split("#")[0];

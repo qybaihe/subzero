@@ -91,7 +91,11 @@ curl -fsSL https://raw.githubusercontent.com/qybaihe/subzero/main/scripts/instal
 ## 🧠 എങ്ങനെ പ്രവർത്തിക്കുന്നു
 
 <p align="center">
-  <img src="../assets/subzero-architecture.svg" alt="Subzero architecture diagram" width="100%" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../assets/subzero-architecture-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="../assets/subzero-architecture-light.svg" />
+    <img src="../assets/subzero-architecture-light.svg" alt="Subzero waterline architecture diagram" width="100%" />
+  </picture>
 </p>
 
 | ഹോസ്റ്റ് | ടൂളിന്റെ പേര് | നിങ്ങൾക്ക് കാണാൻ കഴിയുന്നത് |

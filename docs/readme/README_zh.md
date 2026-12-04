@@ -93,7 +93,11 @@ curl -fsSL https://raw.githubusercontent.com/qybaihe/subzero/main/scripts/instal
 Subzero 在水面处将人机交互与无人值守执行清晰分开。
 
 <p align="center">
-  <img src="../assets/subzero-architecture.svg" alt="Subzero architecture diagram" width="100%" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../assets/subzero-architecture-zh-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="../assets/subzero-architecture-zh-light.svg" />
+    <img src="../assets/subzero-architecture-zh-light.svg" alt="Subzero 水线分层架构图：水面之上保留交互式主代理，水面之下运行极简单 Shell 子代理循环" width="100%" />
+  </picture>
 </p>
 
 ### 核心设计原理

@@ -102,7 +102,11 @@ Delegate fixing the failing tests to a subagent. Give it the test command and as
 Subzero separates human interaction from unattended execution at the waterline.
 
 <p align="center">
-  <img src="docs/assets/subzero-architecture.svg" alt="Subzero waterline architecture: interactive main agent above the surface, single-shell Subzero subagent loop below" width="100%" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/subzero-architecture-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/subzero-architecture-light.svg" />
+    <img src="docs/assets/subzero-architecture-light.svg" alt="Subzero waterline architecture: interactive main agent above the surface, single-shell Subzero subagent loop below" width="100%" />
+  </picture>
 </p>
 
 ### Core principles

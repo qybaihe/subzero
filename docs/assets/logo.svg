@@ -1,24 +1,338 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
   <defs>
-    <linearGradient id="subzeroIceGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#67e8f9" />
-      <stop offset="50%" stop-color="#0ea5e9" />
-      <stop offset="100%" stop-color="#2563eb" />
+    <clipPath id="szSquircle">
+      <rect x="16" y="16" width="480" height="480" rx="112" />
+    </clipPath>
+    <clipPath id="szAboveWater">
+      <rect x="16" y="16" width="480" height="178" />
+    </clipPath>
+    <clipPath id="szBelowWater">
+      <rect x="16" y="194" width="480" height="302" />
+    </clipPath>
+    <clipPath id="szSubmergedClip">
+      <polygon points="172,194 112,258 138,342 198,412 256,454 314,408 374,336 400,254 342,194" />
+    </clipPath>
+
+    <!-- Sky & Abyssal Ocean backgrounds -->
+    <linearGradient id="szSkyBg" x1="0.5" y1="0" x2="0.5" y2="1">
+      <stop offset="0%" stop-color="#020611" />
+      <stop offset="56%" stop-color="#061226" />
+      <stop offset="100%" stop-color="#0b2342" />
     </linearGradient>
-    <mask id="subzeroTerminalCutout" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64">
-      <rect width="64" height="64" fill="#ffffff" />
-      <path d="M27.5 27.5 L32.5 32 L27.5 36.5" fill="none" stroke="#000000" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" />
-      <path d="M34.5 37 L39.5 37" fill="none" stroke="#000000" stroke-width="3.2" stroke-linecap="round" />
-    </mask>
+    <linearGradient id="szOceanBg" x1="0.5" y1="0" x2="0.5" y2="1">
+      <stop offset="0%" stop-color="#082846" />
+      <stop offset="22%" stop-color="#051a33" />
+      <stop offset="68%" stop-color="#030d1f" />
+      <stop offset="100%" stop-color="#01050f" />
+    </linearGradient>
+    <linearGradient id="szTopAtmosphere" x1="0.5" y1="0" x2="0.5" y2="1">
+      <stop offset="0%" stop-color="#7dd3fc" stop-opacity="0.1" />
+      <stop offset="100%" stop-color="#7dd3fc" stop-opacity="0" />
+    </linearGradient>
+
+    <!-- Atmospheric & internal refraction glows -->
+    <radialGradient id="szAuroraGlow" cx="50%" cy="39%" r="44%">
+      <stop offset="0%" stop-color="#7dd3fc" stop-opacity="0.34" />
+      <stop offset="44%" stop-color="#0ea5e9" stop-opacity="0.13" />
+      <stop offset="100%" stop-color="#0284c7" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="szAbyssGlow" cx="50%" cy="58%" r="42%">
+      <stop offset="0%" stop-color="#22d3ee" stop-opacity="0.26" />
+      <stop offset="50%" stop-color="#0284c7" stop-opacity="0.12" />
+      <stop offset="100%" stop-color="#01050f" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="szCoreRefraction" cx="49%" cy="54%" r="24%">
+      <stop offset="0%" stop-color="#a5f3fc" stop-opacity="0.46" />
+      <stop offset="48%" stop-color="#22d3ee" stop-opacity="0.16" />
+      <stop offset="100%" stop-color="#0284c7" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="szShaftGrad" x1="0" y1="0" x2="0.2" y2="1">
+      <stop offset="0%" stop-color="#67e8f9" stop-opacity="0.19" />
+      <stop offset="52%" stop-color="#38bdf8" stop-opacity="0.06" />
+      <stop offset="100%" stop-color="#0284c7" stop-opacity="0" />
+    </linearGradient>
+
+    <!-- Above-water snow & ice facets (sunlit upper-left) -->
+    <linearGradient id="szTipWhite" x1="0.1" y1="0" x2="0.9" y2="1">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="100%" stop-color="#e0f2fe" />
+    </linearGradient>
+    <linearGradient id="szTipSunLeft" x1="0" y1="0" x2="0.85" y2="1">
+      <stop offset="0%" stop-color="#f0f9ff" />
+      <stop offset="100%" stop-color="#bae6fd" />
+    </linearGradient>
+    <linearGradient id="szTipIceLeft" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#bae6fd" />
+      <stop offset="100%" stop-color="#7dd3fc" />
+    </linearGradient>
+    <linearGradient id="szTipShadeUpper" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#7dd3fc" />
+      <stop offset="100%" stop-color="#38bdf8" />
+    </linearGradient>
+    <linearGradient id="szTipShadeMid" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#38bdf8" />
+      <stop offset="100%" stop-color="#0284c7" />
+    </linearGradient>
+    <linearGradient id="szTipShadeDeep" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0ea5e9" />
+      <stop offset="100%" stop-color="#0369a1" />
+    </linearGradient>
+    <linearGradient id="szTipShadeEdge" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0284c7" />
+      <stop offset="100%" stop-color="#075985" />
+    </linearGradient>
+
+    <!-- Below-water sculpted crystal facets -->
+    <linearGradient id="szSubShelfBright" x1="0.1" y1="0" x2="0.9" y2="1">
+      <stop offset="0%" stop-color="#a5f3fc" />
+      <stop offset="100%" stop-color="#22d3ee" />
+    </linearGradient>
+    <linearGradient id="szSubShelfCyan" x1="0" y1="0" x2="0.8" y2="1">
+      <stop offset="0%" stop-color="#67e8f9" />
+      <stop offset="100%" stop-color="#06b6d4" />
+    </linearGradient>
+    <linearGradient id="szSubCoreBright" x1="0.2" y1="0" x2="0.8" y2="1">
+      <stop offset="0%" stop-color="#38bdf8" />
+      <stop offset="100%" stop-color="#0284c7" />
+    </linearGradient>
+    <linearGradient id="szSubMidBright" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#22d3ee" />
+      <stop offset="100%" stop-color="#0369a1" />
+    </linearGradient>
+    <linearGradient id="szSubAzure" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0ea5e9" />
+      <stop offset="100%" stop-color="#1d4ed8" />
+    </linearGradient>
+    <linearGradient id="szSubSapphire" x1="0.1" y1="0" x2="0.9" y2="1">
+      <stop offset="0%" stop-color="#0369a1" />
+      <stop offset="100%" stop-color="#1e3a8a" />
+    </linearGradient>
+    <linearGradient id="szSubCobalt" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1d4ed8" />
+      <stop offset="100%" stop-color="#172554" />
+    </linearGradient>
+    <linearGradient id="szSubMarine" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0c4a6e" />
+      <stop offset="100%" stop-color="#1e3a8a" />
+    </linearGradient>
+    <linearGradient id="szSubAbyss" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1e3a8a" />
+      <stop offset="100%" stop-color="#0c1938" />
+    </linearGradient>
+    <linearGradient id="szSubAbyssDark" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#172554" />
+      <stop offset="100%" stop-color="#071026" />
+    </linearGradient>
+    <linearGradient id="szSubKeelLeft" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0284c7" />
+      <stop offset="100%" stop-color="#1e3a8a" />
+    </linearGradient>
+    <linearGradient id="szSubKeelCore" x1="0.5" y1="0" x2="0.5" y2="1">
+      <stop offset="0%" stop-color="#0ea5e9" />
+      <stop offset="55%" stop-color="#1d4ed8" />
+      <stop offset="100%" stop-color="#0f2557" />
+    </linearGradient>
+
+    <!-- Waterline, contour & caustic sheen -->
+    <linearGradient id="szWaterlineStroke" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0" />
+      <stop offset="14%" stop-color="#38bdf8" stop-opacity="0.42" />
+      <stop offset="34%" stop-color="#bae6fd" stop-opacity="0.92" />
+      <stop offset="50%" stop-color="#ffffff" stop-opacity="1" />
+      <stop offset="66%" stop-color="#bae6fd" stop-opacity="0.92" />
+      <stop offset="86%" stop-color="#38bdf8" stop-opacity="0.42" />
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0" />
+    </linearGradient>
+    <linearGradient id="szWaterBandGlow" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#22d3ee" stop-opacity="0" />
+      <stop offset="25%" stop-color="#38bdf8" stop-opacity="0.32" />
+      <stop offset="50%" stop-color="#a5f3fc" stop-opacity="0.65" />
+      <stop offset="75%" stop-color="#38bdf8" stop-opacity="0.32" />
+      <stop offset="100%" stop-color="#22d3ee" stop-opacity="0" />
+    </linearGradient>
+    <linearGradient id="szSubContour" x1="0.15" y1="0" x2="0.85" y2="1">
+      <stop offset="0%" stop-color="#e0f2fe" stop-opacity="0.96" />
+      <stop offset="32%" stop-color="#38bdf8" stop-opacity="0.82" />
+      <stop offset="72%" stop-color="#3b82f6" stop-opacity="0.58" />
+      <stop offset="100%" stop-color="#60a5fa" stop-opacity="0.72" />
+    </linearGradient>
+    <linearGradient id="szVeinGrad" x1="0.5" y1="0" x2="0.5" y2="1">
+      <stop offset="0%" stop-color="#e0f2fe" stop-opacity="0.88" />
+      <stop offset="44%" stop-color="#67e8f9" stop-opacity="0.58" />
+      <stop offset="100%" stop-color="#60a5fa" stop-opacity="0.24" />
+    </linearGradient>
+    <linearGradient id="szCausticSheen" x1="0.5" y1="0" x2="0.5" y2="1">
+      <stop offset="0%" stop-color="#e0f2fe" stop-opacity="0.36" />
+      <stop offset="55%" stop-color="#67e8f9" stop-opacity="0.12" />
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0" />
+    </linearGradient>
+    <linearGradient id="szSquircleBorder" x1="0.5" y1="0" x2="0.5" y2="1">
+      <stop offset="0%" stop-color="#bae6fd" stop-opacity="0.58" />
+      <stop offset="38%" stop-color="#38bdf8" stop-opacity="0.24" />
+      <stop offset="100%" stop-color="#1d4ed8" stop-opacity="0.42" />
+    </linearGradient>
+
+    <filter id="szShaftBlur" x="-25%" y="-15%" width="150%" height="130%">
+      <feGaussianBlur stdDeviation="12" />
+    </filter>
+    <filter id="szWaterGlowBlur" x="-15%" y="-120%" width="130%" height="340%">
+      <feGaussianBlur stdDeviation="5" />
+    </filter>
+    <filter id="szCoreBlur" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="5" />
+    </filter>
   </defs>
-  <rect width="64" height="64" rx="14" fill="#050914" stroke="#0c4a6e" stroke-width="2" />
-  <g mask="url(#subzeroTerminalCutout)">
-    <path d="M32 20.5 L41.95 26.25 V37.75 L32 43.5 L22.05 37.75 V26.25 Z" fill="#082f49" fill-opacity="0.55" stroke="url(#subzeroIceGrad)" stroke-width="2.8" stroke-linejoin="round" />
-    <path d="M32 20.5 V11.5 M32 11.5 L28 15 M32 11.5 L36 15" fill="none" stroke="url(#subzeroIceGrad)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
-    <path d="M41.95 26.25 L49.8 21.7 M49.8 21.7 L48.4 16.8 M49.8 21.7 L54.4 19.5" fill="none" stroke="url(#subzeroIceGrad)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
-    <path d="M41.95 37.75 L49.8 42.3 M49.8 42.3 L54.4 44.5 M49.8 42.3 L48.4 47.2" fill="none" stroke="url(#subzeroIceGrad)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
-    <path d="M32 43.5 V52.5 M32 52.5 L28 49 M32 52.5 L36 49" fill="none" stroke="url(#subzeroIceGrad)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
-    <path d="M22.05 37.75 L14.2 42.3 M14.2 42.3 L15.6 47.2 M14.2 42.3 L9.6 44.5" fill="none" stroke="url(#subzeroIceGrad)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
-    <path d="M22.05 26.25 L14.2 21.7 M14.2 21.7 L9.6 19.5 M14.2 21.7 L15.6 16.8" fill="none" stroke="url(#subzeroIceGrad)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+
+  <g clip-path="url(#szSquircle)">
+    <!-- Sky & Ocean Planes -->
+    <rect x="16" y="16" width="480" height="178" fill="url(#szSkyBg)" />
+    <rect x="16" y="194" width="480" height="302" fill="url(#szOceanBg)" />
+    <rect x="16" y="16" width="480" height="72" fill="url(#szTopAtmosphere)" />
+
+    <!-- Arctic aurora bloom above waterline -->
+    <ellipse cx="256" cy="184" rx="196" ry="112" fill="url(#szAuroraGlow)" clip-path="url(#szAboveWater)" />
+
+    <!-- Abyssal ocean ambient glow -->
+    <ellipse cx="256" cy="300" rx="210" ry="164" fill="url(#szAbyssGlow)" clip-path="url(#szBelowWater)" />
+
+    <!-- Volumetric underwater sunbeams -->
+    <g clip-path="url(#szBelowWater)" filter="url(#szShaftBlur)">
+      <polygon points="88,186 154,186 226,496 138,496" fill="url(#szShaftGrad)" opacity="0.72" />
+      <polygon points="212,186 292,186 356,496 254,496" fill="url(#szShaftGrad)" opacity="0.58" />
+      <polygon points="344,186 396,186 462,496 398,496" fill="url(#szShaftGrad)" opacity="0.46" />
+    </g>
+
+    <!-- Subtle Arctic sky specs -->
+    <g fill="#bae6fd">
+      <circle cx="96" cy="82" r="1.6" opacity="0.48" />
+      <circle cx="146" cy="58" r="1.1" opacity="0.32" />
+      <circle cx="380" cy="72" r="1.5" opacity="0.42" />
+      <circle cx="416" cy="120" r="1.2" opacity="0.34" />
+      <circle cx="88" cy="144" r="1.1" opacity="0.28" />
+      <circle cx="352" cy="112" r="1" opacity="0.24" />
+    </g>
+
+    <!-- BELOW WATER: 21-FACET ARCHITECTURAL GLACIAL MONOLITH -->
+    <polygon points="172,194 112,258 138,342 198,412 256,454 314,408 374,336 400,254 342,194" fill="#08305a" />
+
+    <g stroke-linejoin="round">
+      <!-- Tier 1: Refracted upper glacial shelf -->
+      <polygon points="172,194 112,258 184,264" fill="url(#szSubShelfBright)" />
+      <polygon points="172,194 184,264 230,194" fill="url(#szSubShelfCyan)" />
+      <polygon points="230,194 184,264 254,274" fill="url(#szSubMidBright)" />
+      <polygon points="230,194 254,274 286,194" fill="url(#szSubCoreBright)" />
+      <polygon points="286,194 254,274 326,260" fill="url(#szSubSapphire)" />
+      <polygon points="286,194 326,260 342,194" fill="url(#szSubAzure)" />
+      <polygon points="342,194 326,260 400,254" fill="url(#szSubMarine)" />
+
+      <!-- Tier 2: Deep sculptural body -->
+      <polygon points="112,258 138,342 184,264" fill="url(#szSubCoreBright)" />
+      <polygon points="184,264 138,342 208,354" fill="url(#szSubAzure)" />
+      <polygon points="184,264 208,354 254,274" fill="url(#szSubMidBright)" />
+      <polygon points="254,274 208,354 256,348" fill="url(#szSubAzure)" />
+      <polygon points="254,274 256,348 304,348" fill="url(#szSubSapphire)" />
+      <polygon points="254,274 304,348 326,260" fill="url(#szSubCobalt)" />
+      <polygon points="326,260 304,348 374,336" fill="url(#szSubAbyss)" />
+      <polygon points="326,260 374,336 400,254" fill="url(#szSubSapphire)" />
+
+      <!-- Tier 3: Abyssal crystal keel -->
+      <polygon points="138,342 198,412 208,354" fill="url(#szSubKeelLeft)" />
+      <polygon points="208,354 198,412 256,454" fill="url(#szSubCobalt)" />
+      <polygon points="208,354 256,454 256,348" fill="url(#szSubKeelCore)" />
+      <polygon points="256,348 256,454 304,348" fill="url(#szSubSapphire)" />
+      <polygon points="304,348 256,454 314,408" fill="url(#szSubAbyssDark)" />
+      <polygon points="304,348 314,408 374,336" fill="url(#szSubAbyss)" />
+    </g>
+
+    <!-- Caustics & vertex-aligned internal light core -->
+    <g clip-path="url(#szSubmergedClip)">
+      <ellipse cx="222" cy="202" rx="135" ry="42" fill="url(#szCausticSheen)" />
+      <circle cx="254" cy="274" r="56" fill="url(#szCoreRefraction)" filter="url(#szCoreBlur)" />
+      <!-- Vertex-aligned luminous inner crystal facets (zero crossing artifacts) -->
+      <polygon points="230,194 254,274 184,264" fill="#a5f3fc" fill-opacity="0.14" />
+      <polygon points="184,264 254,274 208,354" fill="#67e8f9" fill-opacity="0.12" />
+      <polygon points="254,274 256,348 208,354" fill="#38bdf8" fill-opacity="0.1" />
+    </g>
+
+    <!-- Crisp internal glacial ridge veins -->
+    <g fill="none" stroke="url(#szVeinGrad)" stroke-linecap="round" stroke-linejoin="round">
+      <polyline points="172,194 184,264 208,354 256,454" stroke-width="1.8" opacity="0.9" />
+      <polyline points="230,194 254,274 256,348 256,454" stroke-width="1.7" opacity="0.86" />
+      <polyline points="286,194 254,274 304,348 256,454" stroke-width="1.2" opacity="0.5" />
+      <polyline points="112,258 184,264 254,274 326,260 400,254" stroke-width="1.5" opacity="0.74" />
+      <polyline points="138,342 208,354 256,348 304,348 374,336" stroke-width="1.1" opacity="0.44" />
+      <line x1="342" y1="194" x2="326" y2="260" stroke-width="1.2" opacity="0.52" />
+      <line x1="184" y1="264" x2="138" y2="342" stroke-width="1.2" opacity="0.56" />
+      <line x1="184" y1="264" x2="230" y2="194" stroke-width="1.3" opacity="0.65" />
+    </g>
+
+    <!-- Luminous crystal node highlight at the exact submerged spine intersection -->
+    <circle cx="254" cy="274" r="3" fill="#e0f2fe" opacity="0.92" />
+    <circle cx="254" cy="274" r="7.5" fill="#67e8f9" opacity="0.32" />
+
+    <!-- Specular contour around submerged monolith -->
+    <polyline points="172,194 112,258 138,342 198,412 256,454 314,408 374,336 400,254 342,194"
+      fill="none" stroke="url(#szSubContour)" stroke-width="2.2" stroke-linejoin="round" />
+
+    <!-- ABOVE WATER: 10-FACET SCULPTURAL SUNLIT GLACIAL PEAK -->
+    <polygon points="172,194 204,150 256,88 280,130 298,120 342,194" fill="#bae6fd" />
+
+    <g stroke-linejoin="round">
+      <polygon points="172,194 204,150 230,194" fill="url(#szTipSunLeft)" />
+      <polygon points="204,150 256,88 248,150" fill="url(#szTipWhite)" />
+      <polygon points="204,150 248,150 230,194" fill="url(#szTipIceLeft)" />
+      <polygon points="256,88 280,130 248,150" fill="url(#szTipShadeUpper)" />
+      <polygon points="248,150 280,130 286,194" fill="url(#szTipShadeMid)" />
+      <polygon points="248,150 286,194 230,194" fill="url(#szTipShadeUpper)" />
+      <polygon points="280,130 298,120 304,158" fill="url(#szTipSunLeft)" />
+      <polygon points="280,130 304,158 286,194" fill="url(#szTipShadeMid)" />
+      <polygon points="298,120 342,194 304,158" fill="url(#szTipShadeDeep)" />
+      <polygon points="304,158 342,194 286,194" fill="url(#szTipShadeEdge)" />
+
+      <!-- Crisp sunlit architectural ridge catchlights -->
+      <polyline points="172,194 204,150 256,88" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+      <polyline points="256,88 248,150 230,194" fill="none" stroke="#ffffff" stroke-width="1.6" stroke-opacity="0.88" stroke-linecap="round" />
+      <polyline points="256,88 280,130 298,120 342,194" fill="none" stroke="#bae6fd" stroke-width="1.5" stroke-opacity="0.72" stroke-linecap="round" />
+      <line x1="298" y1="120" x2="304" y2="158" stroke="#f0f9ff" stroke-width="1.4" stroke-opacity="0.82" />
+    </g>
+
+    <!-- ARCTIC WATERLINE, MENISCUS GLOW, RIPPLES & FLOATING FLOES -->
+    <rect x="28" y="191" width="456" height="6" fill="url(#szWaterBandGlow)" filter="url(#szWaterGlowBlur)" />
+    <line x1="22" y1="194" x2="490" y2="194" stroke="url(#szWaterlineStroke)" stroke-width="2.4" stroke-linecap="round" />
+    <line x1="160" y1="194" x2="354" y2="194" stroke="#ffffff" stroke-width="2" stroke-linecap="round" opacity="0.96" />
+
+    <!-- Fine surface ripple reflections -->
+    <g fill="none" stroke-linecap="round">
+      <line x1="92" y1="203" x2="158" y2="203" stroke="#7dd3fc" stroke-width="1.3" opacity="0.42" />
+      <line x1="194" y1="204" x2="318" y2="204" stroke="#e0f2fe" stroke-width="1.5" opacity="0.56" />
+      <line x1="354" y1="203" x2="420" y2="203" stroke="#7dd3fc" stroke-width="1.3" opacity="0.38" />
+      <line x1="146" y1="213" x2="218" y2="213" stroke="#38bdf8" stroke-width="1.2" opacity="0.34" />
+      <line x1="292" y1="213" x2="364" y2="213" stroke="#38bdf8" stroke-width="1.2" opacity="0.28" />
+      <line x1="224" y1="221" x2="288" y2="221" stroke="#67e8f9" stroke-width="1" opacity="0.24" />
+    </g>
+
+    <!-- Two faceted floating micro ice-floes on the waterline -->
+    <g>
+      <polygon points="104,194 115,186 128,194" fill="#e0f2fe" opacity="0.9" />
+      <polygon points="115,186 128,194 119,194" fill="#7dd3fc" opacity="0.85" />
+      <polygon points="104,194 116,201 128,194" fill="#0ea5e9" opacity="0.62" />
+
+      <polygon points="384,194 395,187 407,194" fill="#bae6fd" opacity="0.85" />
+      <polygon points="395,187 407,194 399,194" fill="#38bdf8" opacity="0.8" />
+      <polygon points="384,194 396,200 407,194" fill="#0284c7" opacity="0.58" />
+    </g>
+
+    <!-- Underwater micro-bubbles & deep frost particles -->
+    <g>
+      <circle cx="90" cy="296" r="3.2" fill="none" stroke="#67e8f9" stroke-width="1.3" opacity="0.48" />
+      <circle cx="104" cy="348" r="1.9" fill="#38bdf8" opacity="0.42" />
+      <circle cx="420" cy="306" r="3.4" fill="none" stroke="#38bdf8" stroke-width="1.3" opacity="0.44" />
+      <circle cx="398" cy="374" r="2.1" fill="#67e8f9" opacity="0.36" />
+      <circle cx="158" cy="414" r="1.9" fill="#38bdf8" opacity="0.34" />
+      <circle cx="352" cy="418" r="1.8" fill="#60a5fa" opacity="0.32" />
+    </g>
   </g>
+
+  <!-- Precision outer squircle rim -->
+  <rect x="17.25" y="17.25" width="477.5" height="477.5" rx="110.75" fill="none" stroke="url(#szSquircleBorder)" stroke-width="2.5" />
 </svg>

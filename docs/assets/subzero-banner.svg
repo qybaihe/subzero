@@ -1,49 +1,135 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 340" width="1200" height="340">
   <defs>
-    <linearGradient id="szBannerBg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#050914" />
-      <stop offset="55%" stop-color="#081426" />
-      <stop offset="100%" stop-color="#0b1f3a" />
+    <clipPath id="bnOuter">
+      <rect x="1" y="1" width="1198" height="338" rx="20" />
+    </clipPath>
+    <clipPath id="bnIconClip">
+      <rect x="0" y="0" width="112" height="112" rx="26" />
+    </clipPath>
+    <linearGradient id="bnSky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#030712" />
+      <stop offset="100%" stop-color="#081a33" />
     </linearGradient>
-    <linearGradient id="szBannerIce" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#67e8f9" />
-      <stop offset="55%" stop-color="#38bdf8" />
+    <linearGradient id="bnOcean" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#082442" />
+      <stop offset="45%" stop-color="#051429" />
+      <stop offset="100%" stop-color="#020814" />
+    </linearGradient>
+    <linearGradient id="bnIce" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#a5f3fc" />
+      <stop offset="52%" stop-color="#38bdf8" />
       <stop offset="100%" stop-color="#2563eb" />
     </linearGradient>
-    <radialGradient id="szGlow" cx="82%" cy="35%" r="55%">
-      <stop offset="0%" stop-color="#0ea5e9" stop-opacity="0.22" />
-      <stop offset="100%" stop-color="#050914" stop-opacity="0" />
+    <radialGradient id="bnGlow" cx="15%" cy="38%" r="48%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.2" />
+      <stop offset="100%" stop-color="#030712" stop-opacity="0" />
     </radialGradient>
+    <radialGradient id="bnRightGlow" cx="84%" cy="34%" r="46%">
+      <stop offset="0%" stop-color="#0ea5e9" stop-opacity="0.18" />
+      <stop offset="100%" stop-color="#030712" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="bnWaterline" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.08" />
+      <stop offset="14%" stop-color="#bae6fd" stop-opacity="0.7" />
+      <stop offset="50%" stop-color="#38bdf8" stop-opacity="0.32" />
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.06" />
+    </linearGradient>
+    <linearGradient id="bnBorder" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.45" />
+      <stop offset="100%" stop-color="#1e3a8a" stop-opacity="0.55" />
+    </linearGradient>
+    <!-- Mini iceberg gradients -->
+    <linearGradient id="bnTipW" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="100%" stop-color="#bae6fd" />
+    </linearGradient>
+    <linearGradient id="bnTipS" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#7dd3fc" />
+      <stop offset="100%" stop-color="#0284c7" />
+    </linearGradient>
+    <linearGradient id="bnSubL" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#a5f3fc" />
+      <stop offset="100%" stop-color="#06b6d4" />
+    </linearGradient>
+    <linearGradient id="bnSubC" x1="0" y1="0" x2="0.5" y2="1">
+      <stop offset="0%" stop-color="#38bdf8" />
+      <stop offset="100%" stop-color="#1d4ed8" />
+    </linearGradient>
+    <linearGradient id="bnSubR" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0369a1" />
+      <stop offset="100%" stop-color="#0c1938" />
+    </linearGradient>
   </defs>
 
-  <rect x="1" y="1" width="1198" height="338" rx="20" fill="url(#szBannerBg)" stroke="#1e3a5f" stroke-width="2" />
-  <rect x="1" y="1" width="1198" height="338" rx="20" fill="url(#szGlow)" />
+  <g clip-path="url(#bnOuter)">
+    <!-- Sky above y=224, Ocean below y=224 (echoing the iceberg waterline metaphor) -->
+    <rect x="0" y="0" width="1200" height="224" fill="url(#bnSky)" />
+    <rect x="0" y="224" width="1200" height="116" fill="url(#bnOcean)" />
+    <rect x="0" y="0" width="1200" height="340" fill="url(#bnGlow)" />
+    <rect x="0" y="0" width="1200" height="340" fill="url(#bnRightGlow)" />
 
-  <g transform="translate(64 62) scale(1.45)">
-    <rect width="64" height="64" rx="14" fill="#050914" stroke="#0c4a6e" stroke-width="2" />
-    <path d="M32 20.5 L41.95 26.25 V37.75 L32 43.5 L22.05 37.75 V26.25 Z" fill="#082f49" fill-opacity="0.6" stroke="url(#szBannerIce)" stroke-width="2.8" stroke-linejoin="round" />
-    <path d="M32 20.5 V11.5 M32 11.5 L28 15 M32 11.5 L36 15 M41.95 26.25 L49.8 21.7 M41.95 37.75 L49.8 42.3 M32 43.5 V52.5 M32 52.5 L28 49 M32 52.5 L36 49 M22.05 37.75 L14.2 42.3 M22.05 26.25 L14.2 21.7" fill="none" stroke="url(#szBannerIce)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
-    <path d="M28 28 L32.5 32 L28 36 M34.5 36.5 H39" fill="none" stroke="#67e8f9" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" />
+    <!-- Horizon waterline separating main narrative above from measured depth below -->
+    <line x1="0" y1="224" x2="1200" y2="224" stroke="url(#bnWaterline)" stroke-width="1.6" />
+
+    <!-- Sculpted Iceberg emblem (matches logo.svg) -->
+    <g transform="translate(56 54)">
+      <g clip-path="url(#bnIconClip)">
+        <rect width="112" height="43" fill="#040c1c" />
+        <rect y="43" width="112" height="69" fill="#07213c" />
+        <!-- Submerged iceberg -->
+        <polygon points="37,43 23,57 29,76 43,92 56,102 69,91 83,75 89,56 75,43" fill="#08305a" />
+        <polygon points="37,43 23,57 40,59" fill="url(#bnSubL)" />
+        <polygon points="37,43 40,59 50,43" fill="#67e8f9" />
+        <polygon points="50,43 40,59 56,61 63,43" fill="#22d3ee" />
+        <polygon points="63,43 56,61 72,58 75,43" fill="#0284c7" />
+        <polygon points="75,43 72,58 89,56" fill="#0c4a6e" />
+        <polygon points="23,57 29,76 40,59" fill="#0ea5e9" />
+        <polygon points="40,59 29,76 45,79 56,61" fill="url(#bnSubC)" />
+        <polygon points="56,61 45,79 56,102 67,78" fill="#1d4ed8" />
+        <polygon points="56,61 67,78 72,58" fill="#1e3a8a" />
+        <polygon points="72,58 67,78 83,75 89,56" fill="url(#bnSubR)" />
+        <polygon points="29,76 43,92 45,79" fill="#0284c7" />
+        <polygon points="45,79 43,92 56,102" fill="#172554" />
+        <polygon points="67,78 56,102 69,91 83,75" fill="#0c1938" />
+        <polyline points="37,43 23,57 29,76 43,92 56,102 69,91 83,75 89,56 75,43" fill="none" stroke="#67e8f9" stroke-opacity="0.72" stroke-width="1" stroke-linejoin="round" />
+        <!-- Above-water peak -->
+        <polygon points="37,43 44,33 56,18 54,43" fill="url(#bnTipW)" />
+        <polygon points="56,18 62,28 66,25 75,43 54,43" fill="url(#bnTipS)" />
+        <polyline points="37,43 44,33 56,18" fill="none" stroke="#ffffff" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+        <!-- Waterline -->
+        <line x1="6" y1="43" x2="106" y2="43" stroke="#bae6fd" stroke-width="1.4" stroke-linecap="round" />
+        <line x1="34" y1="43" x2="78" y2="43" stroke="#ffffff" stroke-width="1.3" stroke-linecap="round" />
+      </g>
+      <rect x="0.75" y="0.75" width="110.5" height="110.5" rx="25.25" fill="none" stroke="#38bdf8" stroke-opacity="0.45" stroke-width="1.5" />
+    </g>
+
+    <!-- Brand wordmark & positioning -->
+    <text x="196" y="106" fill="#f8fafc" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="56" font-weight="800" letter-spacing="-1.2">Sub <tspan fill="url(#bnIce)">Zero</tspan></text>
+    <text x="198" y="142" fill="#cbd5e1" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="20" font-weight="500">Human in the main loop. Subagents on a single shell.</text>
+    <text x="198" y="174" fill="#7dd3fc" fill-opacity="0.72" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15">DeepSeek Harness · Pi · Kimi Code · OpenAI Codex</text>
+
+    <!-- Architectural pillars -->
+    <g transform="translate(812 48)">
+      <rect width="332" height="44" rx="10" fill="#09162b" fill-opacity="0.88" stroke="#1e3a8a" stroke-opacity="0.85" />
+      <circle cx="20" cy="22" r="4" fill="#67e8f9" />
+      <text x="34" y="27" fill="#e2e8f0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13.5">1 tool: bash(command, timeout_s)</text>
+
+      <rect y="54" width="332" height="44" rx="10" fill="#09162b" fill-opacity="0.88" stroke="#0c4a6e" stroke-opacity="0.85" />
+      <circle cx="20" cy="76" r="4" fill="#38bdf8" />
+      <text x="34" y="81" fill="#e2e8f0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13.5">self-edited transcript.json</text>
+
+      <rect y="108" width="332" height="44" rx="10" fill="#09162b" fill-opacity="0.88" stroke="#065f46" stroke-opacity="0.85" />
+      <circle cx="20" cy="130" r="4" fill="#34d399" />
+      <text x="34" y="135" fill="#a7f3d0" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="13.5">[harness] meter · host sandbox</text>
+    </g>
+
+    <!-- Below-waterline measured benchmark band -->
+    <text x="58" y="262" fill="#7dd3fc" fill-opacity="0.78" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600" letter-spacing="1.2">MEASURED ON KIMI K3.1 PRO · 36 REAL SUBAGENT RUNS</text>
+    <text x="58" y="302" fill="#f8fafc" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="24" font-weight="700">94.4% <tspan fill="#94a3b8" font-weight="400" font-size="15.5">pass rate</tspan></text>
+    <text x="348" y="302" fill="#67e8f9" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="24" font-weight="700">-83% <tspan fill="#94a3b8" font-weight="400" font-size="15.5">input tokens</tspan></text>
+    <text x="642" y="302" fill="#34d399" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="24" font-weight="700">-58% <tspan fill="#94a3b8" font-weight="400" font-size="15.5">cost per task</tspan></text>
+    <text x="932" y="302" fill="#f8fafc" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="24" font-weight="700">-51% <tspan fill="#94a3b8" font-weight="400" font-size="15.5">wall time</tspan></text>
   </g>
 
-  <text x="184" y="118" fill="#f8fafc" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="58" font-weight="800" letter-spacing="-1">Sub <tspan fill="url(#szBannerIce)">Zero</tspan></text>
-  <text x="188" y="156" fill="#94a3b8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="21">Human in the main loop. Subagents on a single shell.</text>
-  <text x="188" y="188" fill="#64748b" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="16">Minimal-loop subagents for DeepSeek Harness · Pi · Kimi Code · OpenAI Codex</text>
-
-  <g transform="translate(830 64)">
-    <rect width="300" height="46" rx="10" fill="#0f172a" stroke="#1e3a8a" />
-    <text x="20" y="29" fill="#cbd5e1" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14">1 tool: bash(command, timeout_s)</text>
-    <rect y="58" width="300" height="46" rx="10" fill="#0f172a" stroke="#0c4a6e" />
-    <text x="20" y="87" fill="#cbd5e1" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14">self-edited transcript.json</text>
-    <rect y="116" width="300" height="46" rx="10" fill="#0f172a" stroke="#065f46" />
-    <text x="20" y="145" fill="#6ee7b7" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14">[harness] meter · host sandbox</text>
-  </g>
-
-  <line x1="64" y1="234" x2="1136" y2="234" stroke="#1e293b" stroke-width="1.5" />
-
-  <text x="64" y="278" fill="#64748b" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="600" letter-spacing="1">MEASURED ON KIMI K3.1 PRO · 36 REAL SUBAGENT RUNS</text>
-  <text x="64" y="314" fill="#f8fafc" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="22" font-weight="700">94.4% <tspan fill="#94a3b8" font-weight="400" font-size="16">pass rate</tspan></text>
-  <text x="360" y="314" fill="#67e8f9" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="22" font-weight="700">-83% <tspan fill="#94a3b8" font-weight="400" font-size="16">input tokens</tspan></text>
-  <text x="650" y="314" fill="#34d399" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="22" font-weight="700">-58% <tspan fill="#94a3b8" font-weight="400" font-size="16">cost per task</tspan></text>
-  <text x="910" y="314" fill="#f8fafc" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="22" font-weight="700">-51% <tspan fill="#94a3b8" font-weight="400" font-size="16">wall time</tspan></text>
+  <rect x="1" y="1" width="1198" height="338" rx="20" fill="none" stroke="url(#bnBorder)" stroke-width="1.8" />
 </svg>

@@ -4,10 +4,23 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   check:
-    runs-on: ubuntu-latest
+    name: Build, typecheck & test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -19,3 +32,36 @@ jobs:
       - run: pnpm -r build
       - run: pnpm -r typecheck
       - run: pnpm -r test
+
+  package-and-docs:
+    name: Release tarballs & README links
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: node scripts/check-docs.mjs
+      - run: node scripts/pack-release.mjs
+      - name: Verify zero unpublished workspace dependencies in tarballs
+        run: |
+          node --input-type=module - <<'EOF'
+          import { execFileSync } from "node:child_process";
+          for (const host of ["dsh", "pi", "mcp", "kimi", "codex"]) {
+            const raw = execFileSync("tar", ["-xzOf", `dist-release/subzero-${host}.tgz`, "package/package.json"], { encoding: "utf8" });
+            const pkg = JSON.parse(raw);
+            const deps = Object.keys(pkg.dependencies ?? {});
+            if (deps.length > 0) {
+              throw new Error(`subzero-${host}.tgz still has runtime dependencies: ${deps.join(", ")}`);
+            }
+          }
+          console.log("All 5 standalone tarballs verified with 0 external runtime dependencies.");
+          EOF
+      - uses: actions/upload-artifact@v4
+        with:
+          name: subzero-tarballs
+          path: dist-release/subzero-*.tgz
+          retention-days: 7

@@ -90,6 +90,8 @@ curl -fsSL https://raw.githubusercontent.com/qybaihe/subzero/main/scripts/instal
 
 ## 🧠 運作原理
 
+Subzero 在水面處將人機互動與無人值守執行清晰分開。
+
 ```mermaid
 flowchart LR
   A["你 + 主代理\n(完整工具與審批)"] -->|"清晰的任務說明"| B["Subzero 子代理\n(~200 詞提示詞 + bash)"]
@@ -99,6 +101,13 @@ flowchart LR
   B -->|"每一輪"| E["[harness] 用量計量表"]
   B -->|"最終交接"| A
 ```
+
+### 核心設計原理
+
+1. **水面分界。** 主代理需要豐富的工具、確認對話方塊與計畫流程，因為螢幕前有你在即時引導；而被委派的子代理拿到的是邊界明確的任務說明並無人值守執行，此時人類互動鷹架只會變成多餘的輪次與 Token 開銷。
+2. **單一可組合工具（`bash`）。** 用單一的 `bash(command, timeout_s, description)` 取代 30 多個細粒度工具，可將每輪靜態前綴從約 6,500 Token 壓縮到約 505 Token，同時讓前沿模型在一輪內合併檢查、修改與測試，並按需指定 1 至 86,400 秒的命令逾時。
+3. **模型自主編輯工作記憶。** 摒棄容易遺失細節的閾值壓縮器，每個子代理獨佔一份隔離的 `transcript.json`，可在子任務邊界主動裁剪冗長的建置日誌。無效 JSON 或斷裂的工具呼叫配對會在本地攔截，HTTP 400 錯誤則自動回滾至上一次被接受的快照。
+4. **即時成本感知與能力路由。** 每輪附加 `[harness] turn N | context C | total in I (cached K) out O | $D | M min elapsed`，讓模型直接看見上下文膨脹並決定何時修剪。較小的模型依然需要結構化護欄，因此預設 `auto` 策略會自動將其路由回宿主原生的子代理。
 
 | 宿主 | 工具名稱 | 你將看到 |
 | :--- | :--- | :--- |
@@ -146,6 +155,27 @@ flowchart LR
 
 ---
 
+## 🔬 基於 FreeHand 研究
+
+Subzero 的極簡子代理迴圈建立在微軟研究院 **FreeHand** 的研究成果之上。
+
+- **論文：** [*The Bitter Lesson Comes to Agent Harnesses*](https://arxiv.org/abs/2612.02442)（`arXiv:2612.02442`）
+- **官方儲存庫：** [`microsoft/FreeHand`](https://github.com/microsoft/FreeHand)（MIT 開源協議）
+
+在 FreeHand 橫跨 5 大基準、3 個前沿模型家族的評測中，將指令式提示詞、細粒度工具集與自動摘要器精簡為約 200 詞的描述性提示詞、可自訂逾時的 Shell、可編輯上下文以及用量計量表後，前沿模型平均準確率提升 **+5.1 pp**，成本降低 **49%**；而在較小的模型上則出現反轉，第一方鷹架得分更高。
+
+Subzero 將這一發現工程化為面向現有編碼代理的多宿主 TypeScript 子代理核心（`@subzero/core`）。
+
+| 對比維度 | [microsoft/FreeHand](https://github.com/microsoft/FreeHand) | Subzero |
+| :--- | :--- | :--- |
+| **定位** | 獨立的單代理研究型 Harness（Python） | 面向多宿主的 TypeScript 子代理引擎（`@subzero/core`） |
+| **對主代理的影響** | 取代整個互動式主迴圈 | 保持宿主主代理原封不動，僅接管委派子代理 |
+| **上下文狀態** | 單一本地上下文檔案 | 按子代理隔離的 `transcript.json`，支援快照回滾 |
+| **執行邊界** | 無沙箱的本地 Shell | 繼承宿主沙箱（DSH `ctx.shell`、Codex Seatbelt/Landlock） |
+| **較小模型處理** | 所有模型共用同一迴圈 | 預設 `auto` 策略將低階模型路由回宿主原生子代理 |
+
+---
+
 ## ❓ 常見問題
 
 <details>
@@ -174,7 +204,7 @@ flowchart LR
 
 - [基準測試方法與原始結果](../../bench/README.md)
 - [貢獻指南](../../CONTRIBUTING.md) · [更新日誌](../../CHANGELOG.md)
-- 設計靈感：[*The Bitter Lesson Comes to Agent Harnesses*](https://arxiv.org/abs/2612.02442)（Microsoft Research, MIT）
+- 研究基礎：[microsoft/FreeHand](https://github.com/microsoft/FreeHand) · [*The Bitter Lesson Comes to Agent Harnesses*](https://arxiv.org/abs/2612.02442)
 - [@qybaihe](https://github.com/qybaihe) 的更多專案：[BLA](https://github.com/qybaihe/bla) · [BotArk](https://github.com/qybaihe/botark) · [mu (μ)](https://github.com/qybaihe/mu)
 
 ## 📄 開源協議

@@ -90,6 +90,8 @@ curl -fsSL https://raw.githubusercontent.com/qybaihe/subzero/main/scripts/instal
 
 ## 🧠 工作原理
 
+Subzero 在水面处将人机交互与无人值守执行清晰分开。
+
 ```mermaid
 flowchart LR
   A["你 + 主代理\n(完整工具与审批)"] -->|"清晰的任务说明"| B["Subzero 子代理\n(~200 词提示词 + bash)"]
@@ -99,6 +101,13 @@ flowchart LR
   B -->|"每一轮"| E["[harness] 用量计量表"]
   B -->|"最终交接"| A
 ```
+
+### 核心设计原理
+
+1. **水面分界。** 主代理需要丰富的工具、确认弹窗与计划流程，因为屏幕前有你在实时引导；而被委派的子代理拿到的是边界明确的任务说明并无人值守运行，此时人类交互脚手架只会变成多余的轮次与 Token 开销。
+2. **单一可组合工具（`bash`）。** 用单一的 `bash(command, timeout_s, description)` 替代 30 多个细粒度工具，可将每轮静态前缀从约 6,500 Token 压缩到约 505 Token，同时让前沿模型在一轮内合并检查、修改与测试，并按需指定 1 至 86,400 秒的命令超时。
+3. **模型自主编辑工作记忆。** 摒弃容易丢失细节的阈值压缩器，每个子代理独占一份隔离的 `transcript.json`，可在子任务边界主动裁剪冗长的构建日志。非法 JSON 或断裂的工具调用配对会在本地拦截，HTTP 400 错误则自动回滚至上一次被接受的快照。
+4. **实时成本感知与能力路由。** 每轮追加 `[harness] turn N | context C | total in I (cached K) out O | $D | M min elapsed`，让模型直接看见上下文膨胀并决定何时修剪。较小的模型依然需要结构化护栏，因此默认 `auto` 策略会自动将其路由回宿主原生的子代理。
 
 | 宿主 | 工具名称 | 你将看到 |
 | :--- | :--- | :--- |
@@ -146,6 +155,27 @@ flowchart LR
 
 ---
 
+## 🔬 基于 FreeHand 研究
+
+Subzero 的极简子代理循环建立在微软研究院 **FreeHand** 的研究成果之上。
+
+- **论文：** [*The Bitter Lesson Comes to Agent Harnesses*](https://arxiv.org/abs/2612.02442)（`arXiv:2612.02442`）
+- **官方仓库：** [`microsoft/FreeHand`](https://github.com/microsoft/FreeHand)（MIT 开源协议）
+
+在 FreeHand 横跨 5 大基准、3 个前沿模型家族的评测中，将指令式提示词、细粒度工具集与自动摘要器精简为约 200 词的描述性提示词、可自定超时的 Shell、可编辑上下文以及用量计量表后，前沿模型平均准确率提升 **+5.1 pp**，成本降低 **49%**；而在较小的模型上则出现反转，第一方脚手架得分更高。
+
+Subzero 将这一发现工程化为面向现有编码代理的多宿主 TypeScript 子代理核心（`@subzero/core`）。
+
+| 对比维度 | [microsoft/FreeHand](https://github.com/microsoft/FreeHand) | Subzero |
+| :--- | :--- | :--- |
+| **定位** | 独立的单代理研究型 Harness（Python） | 面向多宿主的 TypeScript 子代理引擎（`@subzero/core`） |
+| **对主代理的影响** | 替换整个交互式主循环 | 保持宿主主代理原封不动，仅接管委派子代理 |
+| **上下文状态** | 单一本地上下文文件 | 按子代理隔离的 `transcript.json`，支持快照回滚 |
+| **执行边界** | 无沙箱的本地 Shell | 继承宿主沙箱（DSH `ctx.shell`、Codex Seatbelt/Landlock） |
+| **较小模型处理** | 所有模型共用同一循环 | 默认 `auto` 策略将低阶模型路由回宿主原生子代理 |
+
+---
+
 ## ❓ 常见问题
 
 <details>
@@ -174,7 +204,7 @@ flowchart LR
 
 - [基准测试方法与原始结果](../../bench/README.md)
 - [贡献指南](../../CONTRIBUTING.md) · [更新日志](../../CHANGELOG.md)
-- 设计灵感：[*The Bitter Lesson Comes to Agent Harnesses*](https://arxiv.org/abs/2612.02442)（Microsoft Research, MIT）
+- 研究基础：[microsoft/FreeHand](https://github.com/microsoft/FreeHand) · [*The Bitter Lesson Comes to Agent Harnesses*](https://arxiv.org/abs/2612.02442)
 - [@qybaihe](https://github.com/qybaihe) 的更多项目：[BLA](https://github.com/qybaihe/bla) · [BotArk](https://github.com/qybaihe/botark) · [mu (μ)](https://github.com/qybaihe/mu)
 
 ## 📄 开源协议

@@ -99,6 +99,8 @@ Delegate fixing the failing tests to a subagent. Give it the test command and as
 
 ## 🧠 How it works
 
+Subzero separates human interaction from unattended execution at the waterline.
+
 ```mermaid
 flowchart LR
   A["You + Main agent\n(full tools & approvals)"] -->|"clear task brief"| B["Subzero subagent\n(~200-word prompt + bash)"]
@@ -108,6 +110,13 @@ flowchart LR
   B -->|"every turn"| E["[harness] usage meter"]
   B -->|"final handoff"| A
 ```
+
+### Core principles
+
+1. **Split at the waterline.** Main agents need rich tools, confirmation dialogs, and plans because a human steers them. Delegated subagents receive a bounded brief and run unattended, so human-interaction scaffolding turns into wasted turns and tokens.
+2. **One composable tool (`bash`).** Replacing 30+ specialized tools with `bash(command, timeout_s, description)` drops static prefix overhead from ~6,500 tokens to ~505 tokens and lets frontier models batch inspections, edits, and tests in a single turn with model-chosen timeouts (1 to 86,400 s).
+3. **Model-edited working memory.** Instead of lossy threshold compaction, each subagent owns an isolated `transcript.json` and trims noisy build logs at natural subtask boundaries. Invalid JSON or broken tool-call pairs are rejected locally, and HTTP 400 errors roll back to the last accepted snapshot.
+4. **Live cost awareness and capability routing.** Appending `[harness] turn N | context C | total in I (cached K) out O | $D | M min elapsed` lets the model observe context growth and prune proactively. Lower-tier models still benefit from structured guardrails, so the default `auto` policy routes them back to the host's native subagent.
 
 | Host | Tool name | What you see |
 | :--- | :--- | :--- |
@@ -155,6 +164,27 @@ Every turn pays for the system prompt and tool schemas before any task text. Thi
 
 ---
 
+## 🔬 Built on FreeHand
+
+Subzero's minimal subagent loop is built on the research findings of **FreeHand** by Microsoft Research.
+
+- **Paper:** [*The Bitter Lesson Comes to Agent Harnesses*](https://arxiv.org/abs/2612.02442) (`arXiv:2612.02442`)
+- **Official repository:** [`microsoft/FreeHand`](https://github.com/microsoft/FreeHand) (MIT License)
+
+In the FreeHand study across 5 benchmarks and 3 frontier model families, stripping prescriptive prompts, fine-grained tools, and automatic summarizers down to a descriptive ~200-word prompt, a self-timed shell, editable context, and a usage meter improved mean accuracy by **+5.1 pp** at **49% lower cost** on frontier models. On smaller models, the effect reversed and first-party scaffolding scored higher.
+
+Subzero translates those findings into a production TypeScript subagent engine (`@subzero/core`) designed specifically for unattended delegation inside existing coding agents.
+
+| Dimension | [microsoft/FreeHand](https://github.com/microsoft/FreeHand) | Subzero |
+| :--- | :--- | :--- |
+| **Role** | Standalone single-agent research harness (Python) | Multi-host subagent layer in TypeScript (`@subzero/core`) |
+| **Main agent** | Replaces the entire interactive harness | Keeps your host's main agent untouched; replaces delegated subagents |
+| **Context state** | Single local transcript file | Isolated per-child `transcript.json` with rollback snapshots |
+| **Execution boundary** | Unsandboxed local shell | Inherits host sandboxes (DSH `ctx.shell`, Codex Seatbelt/Landlock) |
+| **Lower-tier models** | Single loop for all models | Default `auto` policy routes smaller models back to the host's native subagent |
+
+---
+
 ## ❓ FAQ
 
 <details>
@@ -183,7 +213,7 @@ Yes. Clone the repo, run `pnpm install && pnpm -r build`, and follow the per-hos
 
 - [Benchmark methodology & raw results](bench/README.md)
 - [Contributing guide](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)
-- Design inspiration: [*The Bitter Lesson Comes to Agent Harnesses*](https://arxiv.org/abs/2612.02442) (Microsoft Research, MIT)
+- Research foundation: [microsoft/FreeHand](https://github.com/microsoft/FreeHand) · [*The Bitter Lesson Comes to Agent Harnesses*](https://arxiv.org/abs/2612.02442)
 - More projects by [@qybaihe](https://github.com/qybaihe): [BLA](https://github.com/qybaihe/bla) · [BotArk](https://github.com/qybaihe/botark) · [mu (μ)](https://github.com/qybaihe/mu)
 
 ## 📄 License

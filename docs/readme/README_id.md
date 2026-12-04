@@ -90,15 +90,9 @@ Delegasikan perbaikan pengujian yang gagal ke subagen. Berikan perintah pengujia
 
 ## 🧠 Cara kerja
 
-```mermaid
-flowchart LR
-  A["Anda + Agen utama\n(alat & persetujuan penuh)"] -->|"brief tugas yang jelas"| B["Subagen Subzero\n(prompt ~200 kata + bash)"]
-  B -->|"jalankan perintah"| C["Shell / sandbox host"]
-  C -->|"output"| B
-  B <-->|"pangkas riwayat"| D["transcript.json"]
-  B -->|"setiap giliran"| E["[harness] pengukur penggunaan"]
-  B -->|"serah terima akhir"| A
-```
+<p align="center">
+  <img src="../assets/subzero-architecture.svg" alt="Subzero architecture diagram" width="100%" />
+</p>
 
 | Host | Nama alat | Yang Anda lihat |
 | :--- | :--- | :--- |

@@ -90,15 +90,9 @@ curl -fsSL https://raw.githubusercontent.com/qybaihe/subzero/main/scripts/instal
 
 ## 🧠 หลักการทำงาน
 
-```mermaid
-flowchart LR
-  A["คุณ + เอเจนต์หลัก\n(เครื่องมือครบถ้วนและการอนุมัติ)"] -->|"คำอธิบายงานที่ชัดเจน"| B["ซับเอเจนต์ Subzero\n(พรอมป์ ~200 คำ + bash)"]
-  B -->|"รันคำสั่ง"| C["Shell / แซนด์บ็อกซ์ของโฮสต์"]
-  C -->|"ผลลัพธ์"| B
-  B <-->|"ตัดแต่งประวัติ"| D["transcript.json"]
-  B -->|"ทุกเทิร์น"| E["ตัววัดการใช้งาน [harness]"]
-  B -->|"ส่งมอบงานขั้นสุดท้าย"| A
-```
+<p align="center">
+  <img src="../assets/subzero-architecture.svg" alt="Subzero architecture diagram" width="100%" />
+</p>
 
 | โฮสต์ | ชื่อเครื่องมือ | สิ่งที่คุณจะเห็น |
 | :--- | :--- | :--- |

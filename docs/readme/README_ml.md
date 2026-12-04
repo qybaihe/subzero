@@ -90,15 +90,9 @@ curl -fsSL https://raw.githubusercontent.com/qybaihe/subzero/main/scripts/instal
 
 ## 🧠 എങ്ങനെ പ്രവർത്തിക്കുന്നു
 
-```mermaid
-flowchart LR
-  A["നിങ്ങൾ + പ്രധാന ഏജന്റ്\n(പൂർണ്ണ ടൂളുകളും അനുമതികളും)"] -->|"വ്യക്തമായ ടാസ്ക് നിർദ്ദേശം"| B["Subzero സബ്-ഏജന്റ്\n(~200 വാക്കുകളുടെ പ്രോംപ്റ്റ് + bash)"]
-  B -->|"കമാൻഡ് റൺ ചെയ്യുക"| C["ഹോസ്റ്റ് ഷെൽ / സാൻഡ്ബോക്സ്"]
-  C -->|"ഔട്ട്പുട്ട്"| B
-  B <-->|"ഹിസ്റ്ററി കുറയ്ക്കുക"| D["transcript.json"]
-  B -->|"ഓരോ ടേണിലും"| E["[harness] ഉപയോഗ മീറ്റർ"]
-  B -->|"അന്തിമ കൈമാറ്റം"| A
-```
+<p align="center">
+  <img src="../assets/subzero-architecture.svg" alt="Subzero architecture diagram" width="100%" />
+</p>
 
 | ഹോസ്റ്റ് | ടൂളിന്റെ പേര് | നിങ്ങൾക്ക് കാണാൻ കഴിയുന്നത് |
 | :--- | :--- | :--- |

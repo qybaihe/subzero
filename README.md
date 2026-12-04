@@ -101,15 +101,9 @@ Delegate fixing the failing tests to a subagent. Give it the test command and as
 
 Subzero separates human interaction from unattended execution at the waterline.
 
-```mermaid
-flowchart LR
-  A["You + Main agent\n(full tools & approvals)"] -->|"clear task brief"| B["Subzero subagent\n(~200-word prompt + bash)"]
-  B -->|"run command"| C["Host shell / sandbox"]
-  C -->|"output"| B
-  B <-->|"prune history"| D["transcript.json"]
-  B -->|"every turn"| E["[harness] usage meter"]
-  B -->|"final handoff"| A
-```
+<p align="center">
+  <img src="docs/assets/subzero-architecture.svg" alt="Subzero waterline architecture: interactive main agent above the surface, single-shell Subzero subagent loop below" width="100%" />
+</p>
 
 ### Core principles
 

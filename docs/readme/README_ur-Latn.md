@@ -90,15 +90,9 @@ Fail hone wale tests theek karne ka kaam aik subagent ko delegate karo. Use test
 
 ## 🧠 Yeh kaise kaam karta hai
 
-```mermaid
-flowchart LR
-  A["Aap + Main agent\n(mukammal tools aur approvals)"] -->|"wazeh task brief"| B["Subzero subagent\n(~200 lafzon ka prompt + bash)"]
-  B -->|"command chalao"| C["Host shell / sandbox"]
-  C -->|"output"| B
-  B <-->|"history prune karo"| D["transcript.json"]
-  B -->|"har turn par"| E["[harness] usage meter"]
-  B -->|"aakhri handoff"| A
-```
+<p align="center">
+  <img src="../assets/subzero-architecture.svg" alt="Subzero architecture diagram" width="100%" />
+</p>
 
 | Host | Tool ka naam | Aap ko kya nazar aata hai |
 | :--- | :--- | :--- |

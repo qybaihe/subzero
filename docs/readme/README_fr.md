@@ -90,15 +90,9 @@ Délègue la correction des tests en échec à un subagent. Donne-lui la command
 
 ## 🧠 Fonctionnement
 
-```mermaid
-flowchart LR
-  A["Vous + Agent principal\n(tous les outils et validations)"] -->|"description claire de la tâche"| B["Subagent Subzero\n(prompt d'environ 200 mots + bash)"]
-  B -->|"exécuter une commande"| C["Shell / bac à sable de l'hôte"]
-  C -->|"sortie"| B
-  B <-->|"élaguer l'historique"| D["transcript.json"]
-  B -->|"chaque tour"| E["compteur [harness]"]
-  B -->|"transmission finale"| A
-```
+<p align="center">
+  <img src="../assets/subzero-architecture.svg" alt="Subzero architecture diagram" width="100%" />
+</p>
 
 | Hôte | Nom de l'outil | Ce que vous voyez |
 | :--- | :--- | :--- |

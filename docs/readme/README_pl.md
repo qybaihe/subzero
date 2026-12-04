@@ -90,15 +90,9 @@ Zdeleguj naprawę nieprzechodzących testów do subagenta. Podaj mu polecenie te
 
 ## 🧠 Jak to działa
 
-```mermaid
-flowchart LR
-  A["Ty + Główny agent\n(pełne narzędzia i zatwierdzenia)"] -->|"jasny opis zadania"| B["Subagent Subzero\n(prompt ~200 słów + bash)"]
-  B -->|"uruchom polecenie"| C["Powłoka / piaskownica hosta"]
-  C -->|"wynik"| B
-  B <-->|"przytnij historię"| D["transcript.json"]
-  B -->|"w każdej turze"| E["[harness] miernik zużycia"]
-  B -->|"końcowe przekazanie"| A
-```
+<p align="center">
+  <img src="../assets/subzero-architecture.svg" alt="Subzero architecture diagram" width="100%" />
+</p>
 
 | Host | Nazwa narzędzia | Co widzisz |
 | :--- | :--- | :--- |

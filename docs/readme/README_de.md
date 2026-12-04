@@ -90,15 +90,9 @@ Delegiere das Beheben der fehlschlagenden Tests an einen Subagenten. Gib ihm den
 
 ## 🧠 Funktionsweise
 
-```mermaid
-flowchart LR
-  A["Sie + Hauptagent\n(alle Werkzeuge & Genehmigungen)"] -->|"klare Aufgabenbeschreibung"| B["Subzero Subagent\n(~200-Wörter-Prompt + bash)"]
-  B -->|"Befehl ausführen"| C["Host-Shell / Sandbox"]
-  C -->|"Ausgabe"| B
-  B <-->|"Verlauf kürzen"| D["transcript.json"]
-  B -->|"jeder Zug"| E["[harness] Verbrauchsanzeige"]
-  B -->|"abschließende Übergabe"| A
-```
+<p align="center">
+  <img src="../assets/subzero-architecture.svg" alt="Subzero architecture diagram" width="100%" />
+</p>
 
 | Host | Werkzeugname | Was Sie sehen |
 | :--- | :--- | :--- |

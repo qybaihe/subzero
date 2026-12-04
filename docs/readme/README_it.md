@@ -90,15 +90,9 @@ Delega la correzione dei test che falliscono a un subagent. Forniscigli il coman
 
 ## 🧠 Come funziona
 
-```mermaid
-flowchart LR
-  A["Tu + Agente principale\n(strumenti e approvazioni completi)"] -->|"brief chiaro dell'attività"| B["Subagent Subzero\n(prompt di ~200 parole + bash)"]
-  B -->|"esegue il comando"| C["Shell / sandbox dell'host"]
-  C -->|"output"| B
-  B <-->|"riduce la cronologia"| D["transcript.json"]
-  B -->|"a ogni turno"| E["contatore dei consumi [harness]"]
-  B -->|"consegna finale"| A
-```
+<p align="center">
+  <img src="../assets/subzero-architecture.svg" alt="Subzero architecture diagram" width="100%" />
+</p>
 
 | Host | Nome dello strumento | Cosa vedi |
 | :--- | :--- | :--- |

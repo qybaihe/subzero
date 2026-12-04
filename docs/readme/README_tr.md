@@ -90,15 +90,9 @@ Başarısız olan testleri düzeltme görevini bir alt ajana devret. Test komutu
 
 ## 🧠 Nasıl çalışır
 
-```mermaid
-flowchart LR
-  A["Siz + Ana ajan\n(tüm araçlar ve onaylar)"] -->|"net görev tanımı"| B["Subzero alt ajanı\n(~200 kelimelik istem + bash)"]
-  B -->|"komut çalıştır"| C["Ana ortam kabuğu / sanal alan"]
-  C -->|"çıktı"| B
-  B <-->|"geçmişi buda"| D["transcript.json"]
-  B -->|"her tur"| E["[harness] kullanım göstergesi"]
-  B -->|"son devir teslim"| A
-```
+<p align="center">
+  <img src="../assets/subzero-architecture.svg" alt="Subzero architecture diagram" width="100%" />
+</p>
 
 | Ana Ortam | Araç adı | Gördükleriniz |
 | :--- | :--- | :--- |

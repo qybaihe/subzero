@@ -92,15 +92,9 @@ curl -fsSL https://raw.githubusercontent.com/qybaihe/subzero/main/scripts/instal
 
 Subzero 在水面處將人機互動與無人值守執行清晰分開。
 
-```mermaid
-flowchart LR
-  A["你 + 主代理\n(完整工具與審批)"] -->|"清晰的任務說明"| B["Subzero 子代理\n(~200 詞提示詞 + bash)"]
-  B -->|"執行命令"| C["宿主 Shell / 沙箱"]
-  C -->|"輸出"| B
-  B <-->|"修剪歷史"| D["transcript.json"]
-  B -->|"每一輪"| E["[harness] 用量計量表"]
-  B -->|"最終交接"| A
-```
+<p align="center">
+  <img src="../assets/subzero-architecture.svg" alt="Subzero architecture diagram" width="100%" />
+</p>
 
 ### 核心設計原理
 

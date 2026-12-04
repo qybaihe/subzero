@@ -90,15 +90,9 @@ curl -fsSL https://raw.githubusercontent.com/qybaihe/subzero/main/scripts/instal
 
 ## 🧠 작동 방식
 
-```mermaid
-flowchart LR
-  A["사용자 + 메인 에이전트\n(전체 도구 및 승인)"] -->|"명확한 작업 브리프"| B["Subzero 서브에이전트\n(~200 단어 프롬프트 + bash)"]
-  B -->|"명령 실행"| C["호스트 셸 / 샌드박스"]
-  C -->|"출력"| B
-  B <-->|"기록 정리"| D["transcript.json"]
-  B -->|"매 턴"| E["[harness] 사용량 미터"]
-  B -->|"최종 인계"| A
-```
+<p align="center">
+  <img src="../assets/subzero-architecture.svg" alt="Subzero architecture diagram" width="100%" />
+</p>
 
 | 호스트 | 도구 이름 | 표시되는 내용 |
 | :--- | :--- | :--- |

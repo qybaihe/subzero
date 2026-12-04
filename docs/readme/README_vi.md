@@ -90,15 +90,9 @@ curl -fsSL https://raw.githubusercontent.com/qybaihe/subzero/main/scripts/instal
 
 ## 🧠 Cách hoạt động
 
-```mermaid
-flowchart LR
-  A["Bạn + Agent chính\n(đầy đủ công cụ và phê duyệt)"] -->|"mô tả tác vụ rõ ràng"| B["Subagent Subzero\n(prompt ~200 từ + bash)"]
-  B -->|"chạy lệnh"| C["Shell / sandbox của host"]
-  C -->|"kết quả"| B
-  B <-->|"rút gọn lịch sử"| D["transcript.json"]
-  B -->|"mỗi lượt"| E["bộ đo [harness]"]
-  B -->|"bàn giao cuối cùng"| A
-```
+<p align="center">
+  <img src="../assets/subzero-architecture.svg" alt="Subzero architecture diagram" width="100%" />
+</p>
 
 | Host | Tên công cụ | Những gì bạn thấy |
 | :--- | :--- | :--- |

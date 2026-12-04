@@ -90,15 +90,9 @@ Deleagă repararea testelor care eșuează unui subagent. Dă-i comanda de rular
 
 ## 🧠 Cum funcționează
 
-```mermaid
-flowchart LR
-  A["Tu + Agentul principal\n(instrumente și aprobări complete)"] -->|"descriere clară a sarcinii"| B["Subagent Subzero\n(prompt de ~200 de cuvinte + bash)"]
-  B -->|"rulează comanda"| C["Shell / sandbox al gazdei"]
-  C -->|"rezultat"| B
-  B <-->|"curăță istoricul"| D["transcript.json"]
-  B -->|"la fiecare tură"| E["contor de utilizare [harness]"]
-  B -->|"predare finală"| A
-```
+<p align="center">
+  <img src="../assets/subzero-architecture.svg" alt="Subzero architecture diagram" width="100%" />
+</p>
 
 | Gazdă | Numele instrumentului | Ce vezi |
 | :--- | :--- | :--- |

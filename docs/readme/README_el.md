@@ -174,6 +174,7 @@ curl -fsSL https://raw.githubusercontent.com/qybaihe/subzero/main/scripts/instal
 - [Οδηγός συνεισφοράς](../../CONTRIBUTING.md) · [Ιστορικό αλλαγών](../../CHANGELOG.md)
 - Πηγή έμπνευσης για τον σχεδιασμό: [*The Bitter Lesson Comes to Agent Harnesses*](https://arxiv.org/abs/2612.02442) (Microsoft Research, MIT)
 - Περισσότερα έργα από τον [@qybaihe](https://github.com/qybaihe): [BLA](https://github.com/qybaihe/bla) · [BotArk](https://github.com/qybaihe/botark) · [mu (μ)](https://github.com/qybaihe/mu)
+- Φιλική κοινότητα: [LINUX DO](https://linux.do/)
 
 ## 📄 Άδεια χρήσης
 

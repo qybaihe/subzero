@@ -174,6 +174,7 @@ Bisa. Clone repo ini, jalankan `pnpm install && pnpm -r build`, lalu ikuti pandu
 - [Panduan kontribusi](../../CONTRIBUTING.md) · [Changelog](../../CHANGELOG.md)
 - Inspirasi desain: [*The Bitter Lesson Comes to Agent Harnesses*](https://arxiv.org/abs/2612.02442) (Microsoft Research, MIT)
 - Proyek lainnya oleh [@qybaihe](https://github.com/qybaihe): [BLA](https://github.com/qybaihe/bla) · [BotArk](https://github.com/qybaihe/botark) · [mu (μ)](https://github.com/qybaihe/mu)
+- Komunitas mitra: [LINUX DO](https://linux.do/)
 
 ## 📄 Lisensi
 

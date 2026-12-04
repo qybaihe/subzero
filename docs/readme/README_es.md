@@ -174,6 +174,7 @@ Sí. Clona el repositorio, ejecuta `pnpm install && pnpm -r build` y sigue la gu
 - [Guía de contribución](../../CONTRIBUTING.md) · [Registro de cambios](../../CHANGELOG.md)
 - Inspiración de diseño: [*The Bitter Lesson Comes to Agent Harnesses*](https://arxiv.org/abs/2612.02442) (Microsoft Research, MIT)
 - Más proyectos de [@qybaihe](https://github.com/qybaihe): [BLA](https://github.com/qybaihe/bla) · [BotArk](https://github.com/qybaihe/botark) · [mu (μ)](https://github.com/qybaihe/mu)
+- Comunidad amiga: [LINUX DO](https://linux.do/)
 
 ## 📄 Licencia
 

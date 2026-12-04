@@ -174,6 +174,7 @@ Evet. Depoyu klonlayın, `pnpm install && pnpm -r build` çalıştırın ve [`pa
 - [Katkıda bulunma kılavuzu](../../CONTRIBUTING.md) · [Değişiklik günlüğü](../../CHANGELOG.md)
 - Tasarım ilhamı: [*The Bitter Lesson Comes to Agent Harnesses*](https://arxiv.org/abs/2612.02442) (Microsoft Research, MIT)
 - [@qybaihe](https://github.com/qybaihe) tarafından geliştirilen diğer projeler: [BLA](https://github.com/qybaihe/bla) · [BotArk](https://github.com/qybaihe/botark) · [mu (μ)](https://github.com/qybaihe/mu)
+- Topluluk ortağı: [LINUX DO](https://linux.do/)
 
 ## 📄 Lisans
 

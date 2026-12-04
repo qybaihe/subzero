@@ -174,6 +174,7 @@ curl -fsSL https://raw.githubusercontent.com/qybaihe/subzero/main/scripts/instal
 - [Руководство для участников](../../CONTRIBUTING.md) · [Список изменений](../../CHANGELOG.md)
 - Источник вдохновения: [*The Bitter Lesson Comes to Agent Harnesses*](https://arxiv.org/abs/2612.02442) (Microsoft Research, MIT)
 - Другие проекты [@qybaihe](https://github.com/qybaihe): [BLA](https://github.com/qybaihe/bla) · [BotArk](https://github.com/qybaihe/botark) · [mu (μ)](https://github.com/qybaihe/mu)
+- Дружественное сообщество: [LINUX DO](https://linux.do/)
 
 ## 📄 Лицензия
 

@@ -174,6 +174,7 @@ Có. Hãy clone repo, chạy `pnpm install && pnpm -r build`, rồi làm theo h�
 - [Hướng dẫn đóng góp](../../CONTRIBUTING.md) · [Nhật ký thay đổi](../../CHANGELOG.md)
 - Cảm hứng thiết kế: [*The Bitter Lesson Comes to Agent Harnesses*](https://arxiv.org/abs/2612.02442) (Microsoft Research, MIT)
 - Các dự án khác của [@qybaihe](https://github.com/qybaihe): [BLA](https://github.com/qybaihe/bla) · [BotArk](https://github.com/qybaihe/botark) · [mu (μ)](https://github.com/qybaihe/mu)
+- Cộng đồng đối tác: [LINUX DO](https://linux.do/)
 
 ## 📄 Giấy phép
 

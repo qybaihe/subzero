@@ -174,6 +174,7 @@ curl -fsSL https://raw.githubusercontent.com/qybaihe/subzero/main/scripts/instal
 - [راهنمای مشارکت](../../CONTRIBUTING.md) · [تغییرات نسخه‌ها](../../CHANGELOG.md)
 - الهام‌بخش طراحی: [*The Bitter Lesson Comes to Agent Harnesses*](https://arxiv.org/abs/2612.02442) (Microsoft Research, MIT)
 - پروژه‌های بیشتر از [@qybaihe](https://github.com/qybaihe): [BLA](https://github.com/qybaihe/bla) · [BotArk](https://github.com/qybaihe/botark) · [mu (μ)](https://github.com/qybaihe/mu)
+- انجمن همکار: [LINUX DO](https://linux.do/)
 
 ## 📄 مجوز
 

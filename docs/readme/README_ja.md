@@ -174,6 +174,7 @@ DeepSeek Harness `0.2.2-rc.5` 内で `kth/kimi-k3.1-pro`（`reasoningEffort: hig
 - [コントリビューションガイド](../../CONTRIBUTING.md) · [変更履歴](../../CHANGELOG.md)
 - 設計の着想：[*The Bitter Lesson Comes to Agent Harnesses*](https://arxiv.org/abs/2612.02442)（Microsoft Research, MIT）
 - [@qybaihe](https://github.com/qybaihe) のその他のプロジェクト：[BLA](https://github.com/qybaihe/bla) · [BotArk](https://github.com/qybaihe/botark) · [mu (μ)](https://github.com/qybaihe/mu)
+- コミュニティパートナー：[LINUX DO](https://linux.do/)
 
 ## 📄 ライセンス
 

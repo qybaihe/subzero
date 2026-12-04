@@ -204,6 +204,7 @@ Subzero 将这一发现工程化为面向现有编码代理的多宿主 TypeScri
 - [贡献指南](../../CONTRIBUTING.md) · [更新日志](../../CHANGELOG.md)
 - 研究基础：[microsoft/FreeHand](https://github.com/microsoft/FreeHand) · [*The Bitter Lesson Comes to Agent Harnesses*](https://arxiv.org/abs/2612.02442)
 - [@qybaihe](https://github.com/qybaihe) 的更多项目：[BLA](https://github.com/qybaihe/bla) · [BotArk](https://github.com/qybaihe/botark) · [mu (μ)](https://github.com/qybaihe/mu)
+- 友情社区：[LINUX DO](https://linux.do/)
 
 ## 📄 开源协议
 

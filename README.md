@@ -213,6 +213,7 @@ Yes. Clone the repo, run `pnpm install && pnpm -r build`, and follow the per-hos
 - [Contributing guide](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)
 - Research foundation: [microsoft/FreeHand](https://github.com/microsoft/FreeHand) · [*The Bitter Lesson Comes to Agent Harnesses*](https://arxiv.org/abs/2612.02442)
 - More projects by [@qybaihe](https://github.com/qybaihe): [BLA](https://github.com/qybaihe/bla) · [BotArk](https://github.com/qybaihe/botark) · [mu (μ)](https://github.com/qybaihe/mu)
+- Community partner: [LINUX DO](https://linux.do/)
 
 ## 📄 License
 

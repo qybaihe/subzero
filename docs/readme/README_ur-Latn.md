@@ -174,6 +174,7 @@ Ji haan. Repo clone karein, `pnpm install && pnpm -r build` chalayein, aur [`pac
 - [Contributing guide](../../CONTRIBUTING.md) · [Changelog](../../CHANGELOG.md)
 - Design inspiration: [*The Bitter Lesson Comes to Agent Harnesses*](https://arxiv.org/abs/2612.02442) (Microsoft Research, MIT)
 - [@qybaihe](https://github.com/qybaihe) ke mazeed projects: [BLA](https://github.com/qybaihe/bla) · [BotArk](https://github.com/qybaihe/botark) · [mu (μ)](https://github.com/qybaihe/mu)
+- Dost community: [LINUX DO](https://linux.do/)
 
 ## 📄 License
 

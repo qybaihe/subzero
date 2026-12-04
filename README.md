@@ -1,5 +1,17 @@
 <p align="center">
-  <img src="docs/assets/subzero-banner.svg" alt="Sub Zero banner" width="100%" />
+  <img src="docs/assets/logo.svg" alt="Sub Zero logo" width="96" />
+</p>
+
+<h1 align="center">Sub Zero</h1>
+
+<p align="center">
+  <strong>Human in the main loop. Subagents on a single shell.</strong><br />
+  Minimal-loop subagents for DeepSeek Harness, Pi, Kimi Code, and OpenAI Codex, all on one shared TypeScript core.
+</p>
+
+<p align="center">
+  <strong>94.4% pass rate · 83% fewer input tokens · 58% lower cost</strong><br />
+  <sub>Measured on Kimi K3.1 Pro across 36 real subagent runs. <a href="#-benchmarks">See benchmarks ↓</a></sub>
 </p>
 
 <p align="center">
@@ -15,6 +27,10 @@
 **English** · [简体中文](docs/readme/README_zh.md) · [繁體中文](docs/readme/README_zh-TW.md) · [日本語](docs/readme/README_ja.md) · [한국어](docs/readme/README_ko.md) · [Türkçe](docs/readme/README_tr.md) · [Русский](docs/readme/README_ru.md) · [Tiếng Việt](docs/readme/README_vi.md) · [ไทย](docs/readme/README_th.md) · [Deutsch](docs/readme/README_de.md) · [Español](docs/readme/README_es.md) · [Français](docs/readme/README_fr.md) · [Українська](docs/readme/README_uk.md) · [Polski](docs/readme/README_pl.md) · [Português (Brasil)](docs/readme/README_pt-BR.md) · [العربية](docs/readme/README_ar.md) · [فارسی](docs/readme/README_fa.md) · [Bahasa Indonesia](docs/readme/README_id.md) · [Italiano](docs/readme/README_it.md) · [Ελληνικά](docs/readme/README_el.md) · [മലയാളം](docs/readme/README_ml.md) · [Roman Urdu](docs/readme/README_ur-Latn.md) · [Română](docs/readme/README_ro.md)
 
 </details>
+
+<p align="center">
+  <img src="docs/assets/subzero-banner.svg" alt="Sub Zero banner" width="100%" />
+</p>
 
 **Sub Zero** gives your coding agent's subagents a single shell, control over their own memory, and a live usage meter. Your main agent keeps its normal tools, questions, and approvals. Delegated subagents run unattended on one shared TypeScript core (`@subzero/core`).
 

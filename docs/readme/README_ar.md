@@ -1,14 +1,14 @@
 <div align="center">
 
-[English](../../README.md) · [简体中文](README_zh.md) · [繁體中文](README_zh-TW.md) · [日本語](README_ja.md) · [한국어](README_ko.md) · [Türkçe](README_tr.md) · [Русский](README_ru.md) · [Tiếng Việt](README_vi.md) · [ไทย](README_th.md) · [Deutsch](README_de.md) · [Español](README_es.md) · [Français](README_fr.md) · [Українська](README_uk.md) · [Polski](README_pl.md) · [Português (Brasil)](README_pt-BR.md) · **العربية** · [فارسی](README_fa.md) · [Bahasa Indonesia](README_id.md) · [Italiano](README_it.md) · [Ελληνικά](README_el.md) · [മലയാളം](README_ml.md) · [Roman Urdu](README_ur-Latn.md) · [Română](README_ro.md)
+<img src="../assets/logo.svg" alt="Sub Zero logo" width="96" />
 
-<br />
+# Sub Zero
 
-<img src="../assets/subzero-banner.svg" alt="Sub Zero banner" width="100%" />
+**الإنسان في الحلقة الرئيسية. وكلاء فرعيون على موجه أوامر واحد.**
+وكلاء فرعيون بحلقة دنيا لكل من DeepSeek Harness وPi وKimi Code وOpenAI Codex، جميعهم على نواة TypeScript واحدة مشتركة.
 
-# Sub Zero: وكلاء فرعيون مستقلون عبر موجه أوامر واحد
-
-**ابقَ في الحلقة الرئيسية، وامنح وكلاءك الفرعيين موجه أوامر (shell) واحدًا وتحكمًا في ذاكرتهم الخاصة وعدادًا مباشرًا للاستهلاك.**
+**معدل نجاح 94.4% · رموز إدخال أقل بنسبة 83% · تكلفة أقل بنسبة 58%**
+<sub>تم القياس على Kimi K3.1 Pro عبر 36 تشغيلًا حقيقيًا لوكلاء فرعيين. <a href="#-مقاييس-الأداء">اطّلع على مقاييس الأداء ↓</a></sub>
 
   <a href="https://github.com/qybaihe/subzero/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/qybaihe/subzero/ci.yml?branch=main&style=for-the-badge&label=CI" /></a>
   <a href="#-التثبيت-والبدء-بسطر-واحد"><img alt="Hosts" src="https://img.shields.io/badge/Hosts-DSH_·_Pi_·_Kimi_·_Codex-0ea5e9?style=for-the-badge" /></a>
@@ -16,6 +16,12 @@
   <a href="../../LICENSE"><img alt="License" src="https://img.shields.io/badge/License-MIT-38bdf8?style=for-the-badge" /></a>
 
 </div>
+
+[English](../../README.md) · [简体中文](README_zh.md) · [繁體中文](README_zh-TW.md) · [日本語](README_ja.md) · [한국어](README_ko.md) · [Türkçe](README_tr.md) · [Русский](README_ru.md) · [Tiếng Việt](README_vi.md) · [ไทย](README_th.md) · [Deutsch](README_de.md) · [Español](README_es.md) · [Français](README_fr.md) · [Українська](README_uk.md) · [Polski](README_pl.md) · [Português (Brasil)](README_pt-BR.md) · **العربية** · [فارسی](README_fa.md) · [Bahasa Indonesia](README_id.md) · [Italiano](README_it.md) · [Ελληνικά](README_el.md) · [മലയാളം](README_ml.md) · [Roman Urdu](README_ur-Latn.md) · [Română](README_ro.md)
+
+<p align="center">
+  <img src="../assets/subzero-banner.svg" alt="Sub Zero banner" width="100%" />
+</p>
 
 يمنح **Sub Zero** الوكلاء الفرعيين لوكيل البرمجة الخاص بك موجه أوامر واحدًا، وتحكمًا في ذاكرتهم الخاصة، وعدادًا مباشرًا للاستهلاك. يحتفظ وكيلك الرئيسي بأدواته المعتادة وأسئلته وموافقاته. ويعمل الوكلاء الفرعيون المفوَّضون دون إشراف على نواة TypeScript واحدة مشتركة (`@subzero/core`).
 

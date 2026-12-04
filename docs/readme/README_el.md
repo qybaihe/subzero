@@ -1,14 +1,14 @@
 <div align="center">
 
-[English](../../README.md) · [简体中文](README_zh.md) · [繁體中文](README_zh-TW.md) · [日本語](README_ja.md) · [한국어](README_ko.md) · [Türkçe](README_tr.md) · [Русский](README_ru.md) · [Tiếng Việt](README_vi.md) · [ไทย](README_th.md) · [Deutsch](README_de.md) · [Español](README_es.md) · [Français](README_fr.md) · [Українська](README_uk.md) · [Polski](README_pl.md) · [Português (Brasil)](README_pt-BR.md) · [العربية](README_ar.md) · [فارسی](README_fa.md) · [Bahasa Indonesia](README_id.md) · [Italiano](README_it.md) · **Ελληνικά** · [മലയാളം](README_ml.md) · [Roman Urdu](README_ur-Latn.md) · [Română](README_ro.md)
+<img src="../assets/logo.svg" alt="Sub Zero logo" width="96" />
 
-<br />
+# Sub Zero
 
-<img src="../assets/subzero-banner.svg" alt="Sub Zero banner" width="100%" />
+**Ο άνθρωπος στον κύριο βρόχο. Υποπράκτορες σε ένα ενιαίο shell.**
+Υποπράκτορες ελάχιστου βρόχου για DeepSeek Harness, Pi, Kimi Code και OpenAI Codex, όλοι σε έναν κοινό πυρήνα TypeScript.
 
-# Sub Zero: Αυτόνομοι υποπράκτορες για τον coding agent σας
-
-**Δώστε στους υποπράκτορες του coding agent σας ένα ενιαίο shell, έλεγχο της δικής τους μνήμης και ζωντανό μετρητή κατανάλωσης, διατηρώντας τον κύριο agent διαδραστικό.**
+**94.4% ποσοστό επιτυχίας · 83% λιγότερα token εισόδου · 58% χαμηλότερο κόστος**
+<sub>Μετρήθηκε στο Kimi K3.1 Pro σε 36 πραγματικές εκτελέσεις υποπρακτόρων. <a href="#-benchmarks">Δείτε τα benchmarks ↓</a></sub>
 
 <a href="https://github.com/qybaihe/subzero/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/qybaihe/subzero/ci.yml?branch=main&style=for-the-badge&label=CI" /></a>
 <a href="#-εγκατάσταση-με-μία-εντολή-και-εκκίνηση"><img alt="Hosts" src="https://img.shields.io/badge/Hosts-DSH_·_Pi_·_Kimi_·_Codex-0ea5e9?style=for-the-badge" /></a>
@@ -16,6 +16,12 @@
 <a href="../../LICENSE"><img alt="License" src="https://img.shields.io/badge/License-MIT-38bdf8?style=for-the-badge" /></a>
 
 </div>
+
+[English](../../README.md) · [简体中文](README_zh.md) · [繁體中文](README_zh-TW.md) · [日本語](README_ja.md) · [한국어](README_ko.md) · [Türkçe](README_tr.md) · [Русский](README_ru.md) · [Tiếng Việt](README_vi.md) · [ไทย](README_th.md) · [Deutsch](README_de.md) · [Español](README_es.md) · [Français](README_fr.md) · [Українська](README_uk.md) · [Polski](README_pl.md) · [Português (Brasil)](README_pt-BR.md) · [العربية](README_ar.md) · [فارسی](README_fa.md) · [Bahasa Indonesia](README_id.md) · [Italiano](README_it.md) · **Ελληνικά** · [മലയാളം](README_ml.md) · [Roman Urdu](README_ur-Latn.md) · [Română](README_ro.md)
+
+<p align="center">
+  <img src="../assets/subzero-banner.svg" alt="Sub Zero banner" width="100%" />
+</p>
 
 Το **Sub Zero** παρέχει στους υποπράκτορες του coding agent σας ένα ενιαίο shell, έλεγχο της δικής τους μνήμης και έναν ζωντανό μετρητή κατανάλωσης. Ο κύριος agent σας διατηρεί τα συνηθισμένα εργαλεία, τις ερωτήσεις και τις εγκρίσεις του. Οι υποπράκτορες στους οποίους ανατίθενται εργασίες λειτουργούν χωρίς επίβλεψη πάνω σε έναν κοινό πυρήνα TypeScript (`@subzero/core`).
 

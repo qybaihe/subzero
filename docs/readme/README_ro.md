@@ -1,14 +1,14 @@
 <div align="center">
 
-[English](../../README.md) · [简体中文](README_zh.md) · [繁體中文](README_zh-TW.md) · [日本語](README_ja.md) · [한국어](README_ko.md) · [Türkçe](README_tr.md) · [Русский](README_ru.md) · [Tiếng Việt](README_vi.md) · [ไทย](README_th.md) · [Deutsch](README_de.md) · [Español](README_es.md) · [Français](README_fr.md) · [Українська](README_uk.md) · [Polski](README_pl.md) · [Português (Brasil)](README_pt-BR.md) · [العربية](README_ar.md) · [فارسی](README_fa.md) · [Bahasa Indonesia](README_id.md) · [Italiano](README_it.md) · [Ελληνικά](README_el.md) · [മലയാളം](README_ml.md) · [Roman Urdu](README_ur-Latn.md) · **Română**
+<img src="../assets/logo.svg" alt="Sub Zero logo" width="96" />
 
-<br />
+# Sub Zero
 
-<img src="../assets/subzero-banner.svg" alt="Sub Zero banner" width="100%" />
+**Omul în bucla principală. Subagenți pe un singur shell.**
+Subagenți cu buclă minimă pentru DeepSeek Harness, Pi, Kimi Code și OpenAI Codex, toți pe un singur nucleu TypeScript partajat.
 
-# Sub Zero: Subagenți autonomi pentru agentul tău de codare
-
-**Oferă subagenților agentului tău de codare un singur shell, control asupra propriei memorii și un contor de utilizare în timp real, în timp ce agentul principal rămâne interactiv.**
+**94.4% rată de reușită · 83% mai puține token-uri de intrare · 58% cost mai mic**
+<sub>Măsurat pe Kimi K3.1 Pro în 36 de rulări reale de subagenți. <a href="#-benchmark-uri">Vezi benchmark-urile ↓</a></sub>
 
 <a href="https://github.com/qybaihe/subzero/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/qybaihe/subzero/ci.yml?branch=main&style=for-the-badge&label=CI" /></a>
 <a href="#-instalare-dintr-o-singură-linie-și-pornire"><img alt="Hosts" src="https://img.shields.io/badge/Hosts-DSH_·_Pi_·_Kimi_·_Codex-0ea5e9?style=for-the-badge" /></a>
@@ -16,6 +16,12 @@
 <a href="../../LICENSE"><img alt="License" src="https://img.shields.io/badge/License-MIT-38bdf8?style=for-the-badge" /></a>
 
 </div>
+
+[English](../../README.md) · [简体中文](README_zh.md) · [繁體中文](README_zh-TW.md) · [日本語](README_ja.md) · [한국어](README_ko.md) · [Türkçe](README_tr.md) · [Русский](README_ru.md) · [Tiếng Việt](README_vi.md) · [ไทย](README_th.md) · [Deutsch](README_de.md) · [Español](README_es.md) · [Français](README_fr.md) · [Українська](README_uk.md) · [Polski](README_pl.md) · [Português (Brasil)](README_pt-BR.md) · [العربية](README_ar.md) · [فارسی](README_fa.md) · [Bahasa Indonesia](README_id.md) · [Italiano](README_it.md) · [Ελληνικά](README_el.md) · [മലയാളം](README_ml.md) · [Roman Urdu](README_ur-Latn.md) · **Română**
+
+<p align="center">
+  <img src="../assets/subzero-banner.svg" alt="Sub Zero banner" width="100%" />
+</p>
 
 **Sub Zero** le oferă subagenților agentului tău de codare un singur shell, control asupra propriei memorii și un contor de utilizare în timp real. Agentul tău principal își păstrează instrumentele, întrebările și aprobările obișnuite. Subagenții cărora le deleghi sarcini rulează nesupravegheați pe un singur nucleu TypeScript partajat (`@subzero/core`).
 

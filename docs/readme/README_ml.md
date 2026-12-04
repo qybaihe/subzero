@@ -1,14 +1,14 @@
 <div align="center">
 
-[English](../../README.md) · [简体中文](README_zh.md) · [繁體中文](README_zh-TW.md) · [日本語](README_ja.md) · [한국어](README_ko.md) · [Türkçe](README_tr.md) · [Русский](README_ru.md) · [Tiếng Việt](README_vi.md) · [ไทย](README_th.md) · [Deutsch](README_de.md) · [Español](README_es.md) · [Français](README_fr.md) · [Українська](README_uk.md) · [Polski](README_pl.md) · [Português (Brasil)](README_pt-BR.md) · [العربية](README_ar.md) · [فارسی](README_fa.md) · [Bahasa Indonesia](README_id.md) · [Italiano](README_it.md) · [Ελληνικά](README_el.md) · **മലയാളം** · [Roman Urdu](README_ur-Latn.md) · [Română](README_ro.md)
+<img src="../assets/logo.svg" alt="Sub Zero logo" width="96" />
 
-<br />
+# Sub Zero
 
-<img src="../assets/subzero-banner.svg" alt="Sub Zero banner" width="100%" />
+**പ്രധാന ലൂപ്പിൽ മനുഷ്യൻ. ഒരൊറ്റ ഷെല്ലിൽ സബ്-ഏജന്റുകൾ.**
+DeepSeek Harness, Pi, Kimi Code, OpenAI Codex എന്നിവയ്‌ക്കുള്ള മിനിമൽ-ലൂപ്പ് സബ്-ഏജന്റുകൾ; എല്ലാം ഒരൊറ്റ പങ്കിട്ട TypeScript കോറിൽ.
 
-# Sub Zero: നിങ്ങളുടെ കോഡിംഗ് ഏജന്റിനായുള്ള ഓട്ടോണമസ് സബ്-ഏജന്റുകൾ
-
-**നിങ്ങളുടെ കോഡിംഗ് ഏജന്റിന്റെ സബ്-ഏജന്റുകൾക്ക് ഒരു സിംഗിൾ ഷെൽ, സ്വന്തം മെമ്മറിയുടെ നിയന്ത്രണം, തത്സമയ ഉപയോഗ മീറ്റർ എന്നിവ നൽകുക; പ്രധാന ഏജന്റ് ഇന്ററാക്ടീവ് ആയി തുടരും.**
+**94.4% പാസ് റേറ്റ് · 83% കുറവ് ഇൻപുട്ട് ടോക്കണുകൾ · 58% കുറവ് ചിലവ്**
+<sub>36 യഥാർത്ഥ സബ്-ഏജന്റ് റണ്ണുകളിൽ Kimi K3.1 Pro-യിൽ അളന്നത്. <a href="#-ബെഞ്ച്മാർക്കുകൾ">ബെഞ്ച്മാർക്കുകൾ കാണുക ↓</a></sub>
 
 <a href="https://github.com/qybaihe/subzero/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/qybaihe/subzero/ci.yml?branch=main&style=for-the-badge&label=CI" /></a>
 <a href="#-ഒറ്റ-ലൈൻ-ഇൻസ്റ്റാളേഷനും-സ്റ്റാർട്ടപ്പും"><img alt="Hosts" src="https://img.shields.io/badge/Hosts-DSH_·_Pi_·_Kimi_·_Codex-0ea5e9?style=for-the-badge" /></a>
@@ -16,6 +16,12 @@
 <a href="../../LICENSE"><img alt="License" src="https://img.shields.io/badge/License-MIT-38bdf8?style=for-the-badge" /></a>
 
 </div>
+
+[English](../../README.md) · [简体中文](README_zh.md) · [繁體中文](README_zh-TW.md) · [日本語](README_ja.md) · [한국어](README_ko.md) · [Türkçe](README_tr.md) · [Русский](README_ru.md) · [Tiếng Việt](README_vi.md) · [ไทย](README_th.md) · [Deutsch](README_de.md) · [Español](README_es.md) · [Français](README_fr.md) · [Українська](README_uk.md) · [Polski](README_pl.md) · [Português (Brasil)](README_pt-BR.md) · [العربية](README_ar.md) · [فارسی](README_fa.md) · [Bahasa Indonesia](README_id.md) · [Italiano](README_it.md) · [Ελληνικά](README_el.md) · **മലയാളം** · [Roman Urdu](README_ur-Latn.md) · [Română](README_ro.md)
+
+<p align="center">
+  <img src="../assets/subzero-banner.svg" alt="Sub Zero banner" width="100%" />
+</p>
 
 നിങ്ങളുടെ കോഡിംഗ് ഏജന്റിന്റെ സബ്-ഏജന്റുകൾക്ക് **Sub Zero** ഒരു സിംഗിൾ ഷെൽ, അവരുടെ സ്വന്തം മെമ്മറിയുടെ നിയന്ത്രണം, തത്സമയ ഉപയോഗ മീറ്റർ (live usage meter) എന്നിവ നൽകുന്നു. നിങ്ങളുടെ പ്രധാന ഏജന്റിന്റെ സാധാരണ ടൂളുകൾക്കും ചോദ്യങ്ങൾക്കും അനുമതികൾക്കും (approvals) മാറ്റമില്ല. ചുമതലപ്പെടുത്തിയ സബ്-ഏജന്റുകൾ ഒരു പങ്കിട്ട TypeScript കോറിൽ (`@subzero/core`) മേൽനോട്ടമില്ലാതെ പ്രവർത്തിക്കുന്നു.
 

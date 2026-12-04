@@ -100,7 +100,9 @@ describe("SubzeroSubagentProvider", () => {
 
     const secondCallMessages = harness.adapter.calls[1]?.messages ?? [];
     const toolMessage = secondCallMessages.find((message) => message.role === "tool");
-    expect(toolMessage?.content).toEqual([{ type: "text", text: "subzero-ran\n[exit 0, 0.0s]" }]);
+    expect(toolMessage?.content).toEqual([
+      { type: "text", text: expect.stringMatching(/^subzero-ran\n\[exit 0, \d+\.\ds\]$/) },
+    ]);
 
     const second = await provider.start(makeRequest(harness));
     await second.result;

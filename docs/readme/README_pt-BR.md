@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="../assets/logo.svg" alt="Sub Zero logo" width="96" />
+<img src="../assets/logo.svg" alt="Subzero logo" width="96" />
 
-# Sub Zero
+# Subzero
 
 **Humano no loop principal. Subagentes em um único shell.**
 Subagentes de loop mínimo para DeepSeek Harness, Pi, Kimi Code e OpenAI Codex, todos em um único núcleo TypeScript compartilhado.
@@ -20,10 +20,10 @@ Subagentes de loop mínimo para DeepSeek Harness, Pi, Kimi Code e OpenAI Codex, 
 [English](../../README.md) · [简体中文](README_zh.md) · [繁體中文](README_zh-TW.md) · [日本語](README_ja.md) · [한국어](README_ko.md) · [Türkçe](README_tr.md) · [Русский](README_ru.md) · [Tiếng Việt](README_vi.md) · [ไทย](README_th.md) · [Deutsch](README_de.md) · [Español](README_es.md) · [Français](README_fr.md) · [Українська](README_uk.md) · [Polski](README_pl.md) · **Português (Brasil)** · [العربية](README_ar.md) · [فارسی](README_fa.md) · [Bahasa Indonesia](README_id.md) · [Italiano](README_it.md) · [Ελληνικά](README_el.md) · [മലയാളം](README_ml.md) · [Roman Urdu](README_ur-Latn.md) · [Română](README_ro.md)
 
 <p align="center">
-  <img src="../assets/subzero-banner.svg" alt="Sub Zero banner" width="100%" />
+  <img src="../assets/subzero-banner.svg" alt="Subzero banner" width="100%" />
 </p>
 
-**Sub Zero** dá aos subagentes do seu agente de codificação um único shell, controle sobre a própria memória e um medidor de uso em tempo real. Seu agente principal mantém suas ferramentas normais, perguntas e aprovações. Os subagentes delegados rodam sem supervisão em um único núcleo TypeScript compartilhado (`@subzero/core`).
+**Subzero** dá aos subagentes do seu agente de codificação um único shell, controle sobre a própria memória e um medidor de uso em tempo real. Seu agente principal mantém suas ferramentas normais, perguntas e aprovações. Os subagentes delegados rodam sem supervisão em um único núcleo TypeScript compartilhado (`@subzero/core`).
 
 - **O agente principal continua interativo.** Nada muda na sua conversa normal.
 - **Os subagentes recebem uma única ferramenta.** `bash(command, timeout_s, description)` com tempos limite escolhidos pelo modelo.
@@ -32,7 +32,7 @@ Subagentes de loop mínimo para DeepSeek Harness, Pi, Kimi Code e OpenAI Codex, 
 - **O sandbox do host continua ativo.** O `ctx.shell` do DSH e o Seatbelt/Landlock do Codex são herdados.
 
 > [!NOTE]
-> O Sub Zero funciona melhor com modelos de fronteira. Em modelos menores, a política padrão `auto` mantém o subagente nativo do seu host.
+> O Subzero funciona melhor com modelos de fronteira. Em modelos menores, a política padrão `auto` mantém o subagente nativo do seu host.
 
 ---
 
@@ -78,7 +78,7 @@ curl -fsSL https://raw.githubusercontent.com/qybaihe/subzero/main/scripts/instal
 curl -fsSL https://raw.githubusercontent.com/qybaihe/subzero/main/scripts/install.sh | bash -s -- codex
 ```
 
-**Iniciar:** execute `codex`, abra `/hooks` uma vez e aprove o hook `SessionStart` do Sub Zero. Depois, peça ao Codex para delegar uma tarefa com `mcp__subzero__delegate`. O diretório do seu projeto é detectado automaticamente.
+**Iniciar:** execute `codex`, abra `/hooks` uma vez e aprove o hook `SessionStart` do Subzero. Depois, peça ao Codex para delegar uma tarefa com `mcp__subzero__delegate`. O diretório do seu projeto é detectado automaticamente.
 
 ### Depois, peça ao seu agente
 
@@ -92,7 +92,7 @@ Delegue a correção dos testes que estão falhando a um subagente. Passe a ele 
 
 ```mermaid
 flowchart LR
-  A["Você + Agente principal\n(ferramentas completas e aprovações)"] -->|"briefing claro da tarefa"| B["Subagente Sub Zero\n(prompt de ~200 palavras + bash)"]
+  A["Você + Agente principal\n(ferramentas completas e aprovações)"] -->|"briefing claro da tarefa"| B["Subagente Subzero\n(prompt de ~200 palavras + bash)"]
   B -->|"executar comando"| C["Shell / sandbox do host"]
   C -->|"saída"| B
   B <-->|"reduzir histórico"| D["transcript.json"]
@@ -115,7 +115,7 @@ flowchart LR
 
 36 execuções reais de subagentes em `kth/kimi-k3.1-pro` (`reasoningEffort: high`) dentro do DeepSeek Harness `0.2.2-rc.5`: 6 tarefas de codificação/pesquisa × 3 rodadas alternadas × 2 grupos. Ambos os grupos receberam prompts de tarefa byte a byte idênticos. Os dados brutos e scripts estão em [`bench/`](../../bench/README.md).
 
-| Métrica (18 execuções por grupo) | `spawn` nativo | Sub Zero | Mudança |
+| Métrica (18 execuções por grupo) | `spawn` nativo | Subzero | Mudança |
 | :--- | ---: | ---: | ---: |
 | **Taxa de aprovação no verificador** | 15/18 (83.3%) | **17/18 (94.4%)** | +2 execuções aprovadas |
 | **Média de tokens de entrada** (incl. cache) | 122,563 | **21,144** | **-83%** (mediana -85%) |
@@ -124,7 +124,7 @@ flowchart LR
 | **Tempo real médio** | 175.7s | **86.6s** | **-51%** |
 | **Média de chamadas ao modelo por tarefa** | 9.3 | **3.6** | **-61%** |
 
-| Tarefa | Aprovações nativas | Aprovações Sub Zero | Tokens entrada nativos | Tokens entrada Sub Zero | Custo nativo | Custo Sub Zero |
+| Tarefa | Aprovações nativas | Aprovações Subzero | Tokens entrada nativos | Tokens entrada Subzero | Custo nativo | Custo Subzero |
 | :--- | :---: | :---: | ---: | ---: | ---: | ---: |
 | `expr-parser` | 3/3 | 3/3 | 98,717 | **19,958** | $0.0705 | **$0.0370** |
 | `csv-normalizer` | 3/3 | 3/3 | 104,732 | **12,116** | $0.0845 | **$0.0365** |
@@ -140,17 +140,17 @@ Cada turno paga pelo prompt do sistema e pelos esquemas de ferramentas antes de 
 | Fonte | Ferramentas enviadas por turno | Prompt estático + esquemas | Tokens aprox. |
 | :--- | :---: | :---: | ---: |
 | Subagente nativo do DSH | 34 | Prefixo do harness auditado ([fonte](https://arxiv.org/abs/2612.02442)) | ~6,500 |
-| **Sub Zero** | **1** (`bash`) | Prompt de 208 palavras (1,268 caracteres) + esquema de 752 caracteres = **2,020 caracteres** | **~505** |
+| **Subzero** | **1** (`bash`) | Prompt de 208 palavras (1,268 caracteres) + esquema de 752 caracteres = **2,020 caracteres** | **~505** |
 
-**Limites.** O Benchmark 1 cobre 6 tarefas autocontidas em 1 modelo e 1 host (faixa de tokens de entrada: nativo de 24.7k a 263.5k, Sub Zero de 1.4k a 96.7k). As 4 falhas em `ledger-report` ocorreram quando o resumo de chat de um subagente mencionou um comportamento de rateio proporcional que seu arquivo `REPORT.md` omitiu; os verificadores foram congelados antes da execução. O Benchmark 2 é uma estimativa de contagem de caracteres de ~4 caracteres/token, não uma medição por tokenizador.
+**Limites.** O Benchmark 1 cobre 6 tarefas autocontidas em 1 modelo e 1 host (faixa de tokens de entrada: nativo de 24.7k a 263.5k, Subzero de 1.4k a 96.7k). As 4 falhas em `ledger-report` ocorreram quando o resumo de chat de um subagente mencionou um comportamento de rateio proporcional que seu arquivo `REPORT.md` omitiu; os verificadores foram congelados antes da execução. O Benchmark 2 é uma estimativa de contagem de caracteres de ~4 caracteres/token, não uma medição por tokenizador.
 
 ---
 
 ## ❓ Perguntas frequentes (FAQ)
 
 <details>
-<summary><strong>O Sub Zero altera meu agente principal?</strong></summary>
-Não. Seu agente principal mantém suas ferramentas, prompts e fluxo de aprovação existentes. O Sub Zero cuida apenas das tarefas delegadas a um subagente.
+<summary><strong>O Subzero altera meu agente principal?</strong></summary>
+Não. Seu agente principal mantém suas ferramentas, prompts e fluxo de aprovação existentes. O Subzero cuida apenas das tarefas delegadas a um subagente.
 </details>
 
 <details>
@@ -160,7 +160,7 @@ Modelos menores geralmente precisam de trilhos de proteção estruturados. A pol
 
 <details>
 <summary><strong>Onde as transcrições ficam armazenadas?</strong></summary>
-Cada subagente grava em seu próprio diretório isolado dentro do diretório de estado do host ou do diretório temporário do sistema. O Sub Zero nunca grava arquivos de sessão no seu repositório e não envia telemetria.
+Cada subagente grava em seu próprio diretório isolado dentro do diretório de estado do host ou do diretório temporário do sistema. O Subzero nunca grava arquivos de sessão no seu repositório e não envia telemetria.
 </details>
 
 <details>

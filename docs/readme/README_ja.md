@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="../assets/logo.svg" alt="Sub Zero logo" width="96" />
+<img src="../assets/logo.svg" alt="Subzero logo" width="96" />
 
-# Sub Zero
+# Subzero
 
 **人間はメインループに。サブエージェントは1つのシェルで。**
 DeepSeek Harness、Pi、Kimi Code、OpenAI Codex 向けのミニマルループなサブエージェント。すべて1つの共有 TypeScript コアで動作します。
@@ -20,10 +20,10 @@ DeepSeek Harness、Pi、Kimi Code、OpenAI Codex 向けのミニマルループ�
 [English](../../README.md) · [简体中文](README_zh.md) · [繁體中文](README_zh-TW.md) · **日本語** · [한국어](README_ko.md) · [Türkçe](README_tr.md) · [Русский](README_ru.md) · [Tiếng Việt](README_vi.md) · [ไทย](README_th.md) · [Deutsch](README_de.md) · [Español](README_es.md) · [Français](README_fr.md) · [Українська](README_uk.md) · [Polski](README_pl.md) · [Português (Brasil)](README_pt-BR.md) · [العربية](README_ar.md) · [فارسی](README_fa.md) · [Bahasa Indonesia](README_id.md) · [Italiano](README_it.md) · [Ελληνικά](README_el.md) · [മലയാളം](README_ml.md) · [Roman Urdu](README_ur-Latn.md) · [Română](README_ro.md)
 
 <p align="center">
-  <img src="../assets/subzero-banner.svg" alt="Sub Zero banner" width="100%" />
+  <img src="../assets/subzero-banner.svg" alt="Subzero banner" width="100%" />
 </p>
 
-**Sub Zero** は、コーディングエージェントのサブエージェントに単一のシェル、自身のメモリ管理、およびリアルタイムの使用量メーターを提供します。メインエージェントは通常のツール、質問、承認フローをそのまま維持します。委任されたサブエージェントは、共有の TypeScript コア（`@subzero/core`）上で無人で実行されます。
+**Subzero** は、コーディングエージェントのサブエージェントに単一のシェル、自身のメモリ管理、およびリアルタイムの使用量メーターを提供します。メインエージェントは通常のツール、質問、承認フローをそのまま維持します。委任されたサブエージェントは、共有の TypeScript コア（`@subzero/core`）上で無人で実行されます。
 
 - **メインエージェントは対話型のまま。** 通常の会話は何も変わりません。
 - **サブエージェントのツールは1つだけ。** モデルがタイムアウトを選択する `bash(command, timeout_s, description)` です。
@@ -32,7 +32,7 @@ DeepSeek Harness、Pi、Kimi Code、OpenAI Codex 向けのミニマルループ�
 - **ホストのサンドボックスを維持。** DSH `ctx.shell` と Codex Seatbelt/Landlock を継承します。
 
 > [!NOTE]
-> Sub Zero はフロンティアモデルで最大の効果を発揮します。小規模なモデルでは、デフォルトの `auto` ポリシーによりホストのネイティブなサブエージェントがそのまま使用されます。
+> Subzero はフロンティアモデルで最大の効果を発揮します。小規模なモデルでは、デフォルトの `auto` ポリシーによりホストのネイティブなサブエージェントがそのまま使用されます。
 
 ---
 
@@ -78,7 +78,7 @@ curl -fsSL https://raw.githubusercontent.com/qybaihe/subzero/main/scripts/instal
 curl -fsSL https://raw.githubusercontent.com/qybaihe/subzero/main/scripts/install.sh | bash -s -- codex
 ```
 
-**起動：** `codex` を実行し、一度 `/hooks` を開いて Sub Zero の `SessionStart` フックを承認します。その後、Codex に `mcp__subzero__delegate` でタスクを委任するよう依頼してください。プロジェクトディレクトリは自動的に検出されます。
+**起動：** `codex` を実行し、一度 `/hooks` を開いて Subzero の `SessionStart` フックを承認します。その後、Codex に `mcp__subzero__delegate` でタスクを委任するよう依頼してください。プロジェクトディレクトリは自動的に検出されます。
 
 ### 次にエージェントに依頼する
 
@@ -92,7 +92,7 @@ curl -fsSL https://raw.githubusercontent.com/qybaihe/subzero/main/scripts/instal
 
 ```mermaid
 flowchart LR
-  A["あなた + メインエージェント\n(全ツールと承認)"] -->|"明確なタスク指示"| B["Sub Zero サブエージェント\n(約 200 語のプロンプト + bash)"]
+  A["あなた + メインエージェント\n(全ツールと承認)"] -->|"明確なタスク指示"| B["Subzero サブエージェント\n(約 200 語のプロンプト + bash)"]
   B -->|"コマンド実行"| C["ホストシェル / サンドボックス"]
   C -->|"出力"| B
   B <-->|"履歴の剪定"| D["transcript.json"]
@@ -115,7 +115,7 @@ flowchart LR
 
 DeepSeek Harness `0.2.2-rc.5` 内で `kth/kimi-k3.1-pro`（`reasoningEffort: high`）を使用した 36 回の実サブエージェント実行：6 つのコーディング/リサーチタスク × 3 回の交互ラウンド × 2 つの条件。両条件にはバイト単位で同一のタスクプロンプトが与えられました。生データとスクリプトは [`bench/`](../../bench/README.md) にあります。
 
-| 指標（各条件 18 回） | ネイティブ `spawn` | Sub Zero | 変化 |
+| 指標（各条件 18 回） | ネイティブ `spawn` | Subzero | 変化 |
 | :--- | ---: | ---: | ---: |
 | **検証器の合格率** | 15/18 (83.3%) | **17/18 (94.4%)** | +2 回合格 |
 | **平均入力トークン**（キャッシュ含む） | 122,563 | **21,144** | **-83%**（中央値 -85%） |
@@ -124,7 +124,7 @@ DeepSeek Harness `0.2.2-rc.5` 内で `kth/kimi-k3.1-pro`（`reasoningEffort: hig
 | **平均実行時間** | 175.7s | **86.6s** | **-51%** |
 | **タスクあたりの平均モデル呼び出し回数** | 9.3 | **3.6** | **-61%** |
 
-| タスク | ネイティブ合格 | Sub Zero 合格 | ネイティブ入力トークン | Sub Zero 入力トークン | ネイティブコスト | Sub Zero コスト |
+| タスク | ネイティブ合格 | Subzero 合格 | ネイティブ入力トークン | Subzero 入力トークン | ネイティブコスト | Subzero コスト |
 | :--- | :---: | :---: | ---: | ---: | ---: | ---: |
 | `expr-parser` | 3/3 | 3/3 | 98,717 | **19,958** | $0.0705 | **$0.0370** |
 | `csv-normalizer` | 3/3 | 3/3 | 104,732 | **12,116** | $0.0845 | **$0.0365** |
@@ -140,17 +140,17 @@ DeepSeek Harness `0.2.2-rc.5` 内で `kth/kimi-k3.1-pro`（`reasoningEffort: hig
 | 対象 | 各ターンで送信されるツール数 | 静的プロンプト + スキーマ | 概算トークン数 |
 | :--- | :---: | :---: | ---: |
 | ネイティブ DSH サブエージェント | 34 | 監査済み Harness プレフィックス（[出典](https://arxiv.org/abs/2612.02442)） | ~6,500 |
-| **Sub Zero** | **1**（`bash`） | 208 語のプロンプト（1,268 文字）+ 752 文字のスキーマ = **2,020 文字** | **~505** |
+| **Subzero** | **1**（`bash`） | 208 語のプロンプト（1,268 文字）+ 752 文字のスキーマ = **2,020 文字** | **~505** |
 
-**限界。** ベンチマーク 1 は 1 つのモデルと 1 つのホストにおける 6 つの自己完結型タスクを対象としています（入力トークン範囲：ネイティブ 24.7k から 263.5k、Sub Zero 1.4k から 96.7k）。`ledger-report` の 4 回の失敗は、サブエージェントのチャット要約が `REPORT.md` ファイルに記載し忘れた按分動作に言及した際に発生しました。検証器は実行前に固定されています。ベンチマーク 2 は約 4 文字/トークンとして算出した文字数ベースの推定であり、トークナイザーによる計測ではありません。
+**限界。** ベンチマーク 1 は 1 つのモデルと 1 つのホストにおける 6 つの自己完結型タスクを対象としています（入力トークン範囲：ネイティブ 24.7k から 263.5k、Subzero 1.4k から 96.7k）。`ledger-report` の 4 回の失敗は、サブエージェントのチャット要約が `REPORT.md` ファイルに記載し忘れた按分動作に言及した際に発生しました。検証器は実行前に固定されています。ベンチマーク 2 は約 4 文字/トークンとして算出した文字数ベースの推定であり、トークナイザーによる計測ではありません。
 
 ---
 
 ## ❓ よくある質問
 
 <details>
-<summary><strong>Sub Zero はメインエージェントを変更しますか？</strong></summary>
-いいえ。メインエージェントは既存のツール、プロンプト、承認フローをそのまま維持します。Sub Zero が処理するのはサブエージェントに委任されたタスクだけです。
+<summary><strong>Subzero はメインエージェントを変更しますか？</strong></summary>
+いいえ。メインエージェントは既存のツール、プロンプト、承認フローをそのまま維持します。Subzero が処理するのはサブエージェントに委任されたタスクだけです。
 </details>
 
 <details>
@@ -160,7 +160,7 @@ DeepSeek Harness `0.2.2-rc.5` 内で `kth/kimi-k3.1-pro`（`reasoningEffort: hig
 
 <details>
 <summary><strong>トランスクリプトはどこに保存されますか？</strong></summary>
-各サブエージェントは、ホストの状態ディレクトリまたはシステムの一時ディレクトリ配下にある自身の隔離されたディレクトリに書き込みます。Sub Zero がリポジトリにセッションファイルを書き込んだり、テレメトリを送信したりすることはありません。
+各サブエージェントは、ホストの状態ディレクトリまたはシステムの一時ディレクトリ配下にある自身の隔離されたディレクトリに書き込みます。Subzero がリポジトリにセッションファイルを書き込んだり、テレメトリを送信したりすることはありません。
 </details>
 
 <details>

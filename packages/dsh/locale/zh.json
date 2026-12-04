@@ -1,7 +1,7 @@
 {
   "meta": {
-    "title": "Subzero FreeHand 子代理",
-    "description": "新增 subagent_freehand 工具，可将独立的编码任务委派给由 @subzero/core 驱动的极简 FreeHand 风格子代理。子代理运行独立循环，仅使用受沙箱约束的 bash 工具与按子会话隔离的可编辑上下文记录，每轮输出 [harness] 用量统计，继承父会话或显式选择的模型路由，并在低阶模型上自动回退到内置 spawn 提供方。默认的 subagent 工具保持不变。",
+    "title": "Subzero 极简子代理",
+    "description": "水面之上从容对话，水面之下零负担执行。新增由 @subzero/core 驱动的 subagent_freehand 工具：被委派的子代理仅凭一个受沙箱约束的 bash 工具无人值守运行，自主修剪隔离上下文，每轮回报 [harness] 实时用量，低阶模型自动回退至内置 spawn，默认 subagent 保持不变。",
     "detail": "docs/DETAIL.md"
   }
 }

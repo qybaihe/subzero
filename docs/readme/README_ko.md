@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="../assets/logo.svg" alt="Sub Zero logo" width="96" />
+<img src="../assets/logo.svg" alt="Subzero logo" width="96" />
 
-# Sub Zero
+# Subzero
 
 **사람은 메인 루프에, 서브에이전트는 하나의 셸에서.**
 DeepSeek Harness, Pi, Kimi Code, OpenAI Codex를 위한 미니멀 루프 서브에이전트. 모두 하나의 공유 TypeScript 코어 위에서 실행됩니다.
@@ -20,10 +20,10 @@ DeepSeek Harness, Pi, Kimi Code, OpenAI Codex를 위한 미니멀 루프 서브�
 [English](../../README.md) · [简体中文](README_zh.md) · [繁體中文](README_zh-TW.md) · [日本語](README_ja.md) · **한국어** · [Türkçe](README_tr.md) · [Русский](README_ru.md) · [Tiếng Việt](README_vi.md) · [ไทย](README_th.md) · [Deutsch](README_de.md) · [Español](README_es.md) · [Français](README_fr.md) · [Українська](README_uk.md) · [Polski](README_pl.md) · [Português (Brasil)](README_pt-BR.md) · [العربية](README_ar.md) · [فارسی](README_fa.md) · [Bahasa Indonesia](README_id.md) · [Italiano](README_it.md) · [Ελληνικά](README_el.md) · [മലയാളം](README_ml.md) · [Roman Urdu](README_ur-Latn.md) · [Română](README_ro.md)
 
 <p align="center">
-  <img src="../assets/subzero-banner.svg" alt="Sub Zero banner" width="100%" />
+  <img src="../assets/subzero-banner.svg" alt="Subzero banner" width="100%" />
 </p>
 
-**Sub Zero**는 코딩 에이전트의 서브에이전트에 단일 셸, 자체 메모리 관리 권한, 실시간 사용량 미터를 제공합니다. 메인 에이전트는 기존의 도구, 질문, 승인 절차를 그대로 유지합니다. 위임된 서브에이전트는 하나의 공유 TypeScript 코어(`@subzero/core`) 위에서 무인으로 실행됩니다.
+**Subzero**는 코딩 에이전트의 서브에이전트에 단일 셸, 자체 메모리 관리 권한, 실시간 사용량 미터를 제공합니다. 메인 에이전트는 기존의 도구, 질문, 승인 절차를 그대로 유지합니다. 위임된 서브에이전트는 하나의 공유 TypeScript 코어(`@subzero/core`) 위에서 무인으로 실행됩니다.
 
 - **메인 에이전트는 대화형으로 유지됩니다.** 평소의 대화 방식은 전혀 바뀌지 않습니다.
 - **서브에이전트에는 도구가 하나만 주어집니다.** 모델이 타임아웃을 직접 선택하는 `bash(command, timeout_s, description)`입니다.
@@ -32,7 +32,7 @@ DeepSeek Harness, Pi, Kimi Code, OpenAI Codex를 위한 미니멀 루프 서브�
 - **호스트 샌드박스가 유지됩니다.** DSH `ctx.shell`과 Codex Seatbelt/Landlock을 그대로 상속받습니다.
 
 > [!NOTE]
-> Sub Zero는 프론티어 모델에서 가장 잘 작동합니다. 더 작은 모델에서는 기본 `auto` 정책이 호스트의 네이티브 서브에이전트를 그대로 사용합니다.
+> Subzero는 프론티어 모델에서 가장 잘 작동합니다. 더 작은 모델에서는 기본 `auto` 정책이 호스트의 네이티브 서브에이전트를 그대로 사용합니다.
 
 ---
 
@@ -78,7 +78,7 @@ curl -fsSL https://raw.githubusercontent.com/qybaihe/subzero/main/scripts/instal
 curl -fsSL https://raw.githubusercontent.com/qybaihe/subzero/main/scripts/install.sh | bash -s -- codex
 ```
 
-**시작:** `codex`를 실행하고 `/hooks`를 한 번 열어 Sub Zero의 `SessionStart` 훅을 승인하세요. 그런 다음 Codex에게 `mcp__subzero__delegate`로 작업을 위임해 달라고 요청하세요. 프로젝트 디렉터리는 자동으로 감지됩니다.
+**시작:** `codex`를 실행하고 `/hooks`를 한 번 열어 Subzero의 `SessionStart` 훅을 승인하세요. 그런 다음 Codex에게 `mcp__subzero__delegate`로 작업을 위임해 달라고 요청하세요. 프로젝트 디렉터리는 자동으로 감지됩니다.
 
 ### 그다음 에이전트에게 요청하기
 
@@ -92,7 +92,7 @@ curl -fsSL https://raw.githubusercontent.com/qybaihe/subzero/main/scripts/instal
 
 ```mermaid
 flowchart LR
-  A["사용자 + 메인 에이전트\n(전체 도구 및 승인)"] -->|"명확한 작업 브리프"| B["Sub Zero 서브에이전트\n(~200 단어 프롬프트 + bash)"]
+  A["사용자 + 메인 에이전트\n(전체 도구 및 승인)"] -->|"명확한 작업 브리프"| B["Subzero 서브에이전트\n(~200 단어 프롬프트 + bash)"]
   B -->|"명령 실행"| C["호스트 셸 / 샌드박스"]
   C -->|"출력"| B
   B <-->|"기록 정리"| D["transcript.json"]
@@ -115,7 +115,7 @@ flowchart LR
 
 DeepSeek Harness `0.2.2-rc.5` 내에서 `kth/kimi-k3.1-pro`(`reasoningEffort: high`)로 진행한 실제 서브에이전트 실행 36 회: 코딩/리서치 작업 6 개 × 교대 라운드 3 회 × 2 개 그룹. 두 그룹에는 바이트 단위까지 동일한 작업 프롬프트가 주어졌습니다. 원시 데이터와 스크립트는 [`bench/`](../../bench/README.md)에 있습니다.
 
-| 지표 (그룹당 18 회 실행) | 네이티브 `spawn` | Sub Zero | 변화 |
+| 지표 (그룹당 18 회 실행) | 네이티브 `spawn` | Subzero | 변화 |
 | :--- | ---: | ---: | ---: |
 | **검증기 통과율** | 15/18 (83.3%) | **17/18 (94.4%)** | 통과 실행 +2 회 |
 | **평균 입력 토큰** (캐시 포함) | 122,563 | **21,144** | **-83%** (중앙값 -85%) |
@@ -124,7 +124,7 @@ DeepSeek Harness `0.2.2-rc.5` 내에서 `kth/kimi-k3.1-pro`(`reasoningEffort: hi
 | **평균 소요 시간** | 175.7s | **86.6s** | **-51%** |
 | **작업당 평균 모델 호출 수** | 9.3 | **3.6** | **-61%** |
 
-| 작업 | 네이티브 통과 | Sub Zero 통과 | 네이티브 입력 토큰 | Sub Zero 입력 토큰 | 네이티브 비용 | Sub Zero 비용 |
+| 작업 | 네이티브 통과 | Subzero 통과 | 네이티브 입력 토큰 | Subzero 입력 토큰 | 네이티브 비용 | Subzero 비용 |
 | :--- | :---: | :---: | ---: | ---: | ---: | ---: |
 | `expr-parser` | 3/3 | 3/3 | 98,717 | **19,958** | $0.0705 | **$0.0370** |
 | `csv-normalizer` | 3/3 | 3/3 | 104,732 | **12,116** | $0.0845 | **$0.0365** |
@@ -140,17 +140,17 @@ DeepSeek Harness `0.2.2-rc.5` 내에서 `kth/kimi-k3.1-pro`(`reasoningEffort: hi
 | 대상 | 턴당 전송되는 도구 수 | 정적 프롬프트 + 스키마 | 대략적인 토큰 수 |
 | :--- | :---: | :---: | ---: |
 | 네이티브 DSH 서브에이전트 | 34 | 감사된 Harness 접두사 ([출처](https://arxiv.org/abs/2612.02442)) | ~6,500 |
-| **Sub Zero** | **1** (`bash`) | 208 단어 프롬프트 (1,268 자) + 752 자 스키마 = **2,020 자** | **~505** |
+| **Subzero** | **1** (`bash`) | 208 단어 프롬프트 (1,268 자) + 752 자 스키마 = **2,020 자** | **~505** |
 
-**한계.** 벤치마크 1은 1 개 모델과 1 개 호스트에서 독립적인 작업 6 개를 다룹니다(입력 토큰 범위: 네이티브 24.7k ~ 263.5k, Sub Zero 1.4k ~ 96.7k). `ledger-report`의 실패 4 건은 서브에이전트의 채팅 요약에는 일할 계산 동작이 언급되었지만 `REPORT.md` 파일에는 누락된 경우에 발생했으며, 검증기는 실행 전에 고정되었습니다. 벤치마크 2는 토큰당 약 4 자 기준의 문자 수 추정치이며, 토크나이저 측정값이 아닙니다.
+**한계.** 벤치마크 1은 1 개 모델과 1 개 호스트에서 독립적인 작업 6 개를 다룹니다(입력 토큰 범위: 네이티브 24.7k ~ 263.5k, Subzero 1.4k ~ 96.7k). `ledger-report`의 실패 4 건은 서브에이전트의 채팅 요약에는 일할 계산 동작이 언급되었지만 `REPORT.md` 파일에는 누락된 경우에 발생했으며, 검증기는 실행 전에 고정되었습니다. 벤치마크 2는 토큰당 약 4 자 기준의 문자 수 추정치이며, 토크나이저 측정값이 아닙니다.
 
 ---
 
 ## ❓ 자주 묻는 질문
 
 <details>
-<summary><strong>Sub Zero가 메인 에이전트를 변경하나요?</strong></summary>
-아니요. 메인 에이전트는 기존의 도구, 프롬프트, 승인 흐름을 그대로 유지합니다. Sub Zero는 서브에이전트에 위임된 작업만 처리합니다.
+<summary><strong>Subzero가 메인 에이전트를 변경하나요?</strong></summary>
+아니요. 메인 에이전트는 기존의 도구, 프롬프트, 승인 흐름을 그대로 유지합니다. Subzero는 서브에이전트에 위임된 작업만 처리합니다.
 </details>
 
 <details>
@@ -160,7 +160,7 @@ DeepSeek Harness `0.2.2-rc.5` 내에서 `kth/kimi-k3.1-pro`(`reasoningEffort: hi
 
 <details>
 <summary><strong>트랜스크립트는 어디에 저장되나요?</strong></summary>
-각 서브에이전트는 호스트 상태 디렉터리 또는 시스템 임시 디렉터리 아래의 독립된 격리 디렉터리에 기록합니다. Sub Zero는 저장소에 세션 파일을 쓰지 않으며, 어떠한 텔레메트리도 전송하지 않습니다.
+각 서브에이전트는 호스트 상태 디렉터리 또는 시스템 임시 디렉터리 아래의 독립된 격리 디렉터리에 기록합니다. Subzero는 저장소에 세션 파일을 쓰지 않으며, 어떠한 텔레메트리도 전송하지 않습니다.
 </details>
 
 <details>

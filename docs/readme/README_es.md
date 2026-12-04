@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="../assets/logo.svg" alt="Sub Zero logo" width="96" />
+<img src="../assets/logo.svg" alt="Subzero logo" width="96" />
 
-# Sub Zero
+# Subzero
 
 **El humano en el bucle principal. Subagentes en un único shell.**
 Subagentes de bucle mínimo para DeepSeek Harness, Pi, Kimi Code y OpenAI Codex, todos sobre un núcleo compartido en TypeScript.
@@ -20,10 +20,10 @@ Subagentes de bucle mínimo para DeepSeek Harness, Pi, Kimi Code y OpenAI Codex,
 [English](../../README.md) · [简体中文](README_zh.md) · [繁體中文](README_zh-TW.md) · [日本語](README_ja.md) · [한국어](README_ko.md) · [Türkçe](README_tr.md) · [Русский](README_ru.md) · [Tiếng Việt](README_vi.md) · [ไทย](README_th.md) · [Deutsch](README_de.md) · **Español** · [Français](README_fr.md) · [Українська](README_uk.md) · [Polski](README_pl.md) · [Português (Brasil)](README_pt-BR.md) · [العربية](README_ar.md) · [فارسی](README_fa.md) · [Bahasa Indonesia](README_id.md) · [Italiano](README_it.md) · [Ελληνικά](README_el.md) · [മലയാളം](README_ml.md) · [Roman Urdu](README_ur-Latn.md) · [Română](README_ro.md)
 
 <p align="center">
-  <img src="../assets/subzero-banner.svg" alt="Sub Zero banner" width="100%" />
+  <img src="../assets/subzero-banner.svg" alt="Subzero banner" width="100%" />
 </p>
 
-**Sub Zero** ofrece a los subagentes de tu agente de código un único shell, control sobre su propia memoria y un medidor de uso en tiempo real. Tu agente principal conserva sus herramientas, preguntas y aprobaciones habituales. Los subagentes delegados se ejecutan sin supervisión sobre un núcleo compartido en TypeScript (`@subzero/core`).
+**Subzero** ofrece a los subagentes de tu agente de código un único shell, control sobre su propia memoria y un medidor de uso en tiempo real. Tu agente principal conserva sus herramientas, preguntas y aprobaciones habituales. Los subagentes delegados se ejecutan sin supervisión sobre un núcleo compartido en TypeScript (`@subzero/core`).
 
 - **El agente principal sigue siendo interactivo.** Nada cambia en tu conversación habitual.
 - **Los subagentes reciben una sola herramienta.** `bash(command, timeout_s, description)` con tiempos de espera elegidos por el modelo.
@@ -32,7 +32,7 @@ Subagentes de bucle mínimo para DeepSeek Harness, Pi, Kimi Code y OpenAI Codex,
 - **El sandbox del host sigue activo.** Se heredan `ctx.shell` de DSH y Seatbelt/Landlock de Codex.
 
 > [!NOTE]
-> Sub Zero funciona mejor con modelos de frontera (frontier). En modelos más pequeños, la política `auto` predeterminada mantiene el subagente nativo de tu host.
+> Subzero funciona mejor con modelos de frontera (frontier). En modelos más pequeños, la política `auto` predeterminada mantiene el subagente nativo de tu host.
 
 ---
 
@@ -78,7 +78,7 @@ curl -fsSL https://raw.githubusercontent.com/qybaihe/subzero/main/scripts/instal
 curl -fsSL https://raw.githubusercontent.com/qybaihe/subzero/main/scripts/install.sh | bash -s -- codex
 ```
 
-**Inicio:** ejecuta `codex`, abre `/hooks` una vez y aprueba el hook `SessionStart` de Sub Zero. Luego pide a Codex que delegue una tarea con `mcp__subzero__delegate`. El directorio de tu proyecto se detecta automáticamente.
+**Inicio:** ejecuta `codex`, abre `/hooks` una vez y aprueba el hook `SessionStart` de Subzero. Luego pide a Codex que delegue una tarea con `mcp__subzero__delegate`. El directorio de tu proyecto se detecta automáticamente.
 
 ### Después, pídele a tu agente
 
@@ -92,7 +92,7 @@ Delega la corrección de los tests que fallan a un subagente. Indícale el coman
 
 ```mermaid
 flowchart LR
-  A["Tú + Agente principal\n(todas las herramientas y aprobaciones)"] -->|"descripción clara de la tarea"| B["Subagente de Sub Zero\n(prompt de ~200 palabras + bash)"]
+  A["Tú + Agente principal\n(todas las herramientas y aprobaciones)"] -->|"descripción clara de la tarea"| B["Subagente de Subzero\n(prompt de ~200 palabras + bash)"]
   B -->|"ejecutar comando"| C["Shell / sandbox del host"]
   C -->|"salida"| B
   B <-->|"recortar historial"| D["transcript.json"]
@@ -115,7 +115,7 @@ flowchart LR
 
 36 ejecuciones reales de subagentes en `kth/kimi-k3.1-pro` (`reasoningEffort: high`) dentro de DeepSeek Harness `0.2.2-rc.5`: 6 tareas de código/investigación × 3 rondas alternadas × 2 grupos. Ambos grupos recibieron prompts de tarea idénticos byte a byte. Los datos brutos y los scripts están en [`bench/`](../../bench/README.md).
 
-| Métrica (18 ejecuciones por grupo) | `spawn` nativo | Sub Zero | Cambio |
+| Métrica (18 ejecuciones por grupo) | `spawn` nativo | Subzero | Cambio |
 | :--- | ---: | ---: | ---: |
 | **Tasa de acierto del verificador** | 15/18 (83.3%) | **17/18 (94.4%)** | +2 ejecuciones aprobadas |
 | **Media de tokens de entrada** (incl. caché) | 122,563 | **21,144** | **-83%** (mediana -85%) |
@@ -124,7 +124,7 @@ flowchart LR
 | **Tiempo real medio** | 175.7s | **86.6s** | **-51%** |
 | **Media de llamadas al modelo por tarea** | 9.3 | **3.6** | **-61%** |
 
-| Tarea | Acierto nativo | Acierto Sub Zero | Tokens entrada nativo | Tokens entrada Sub Zero | Costo nativo | Costo Sub Zero |
+| Tarea | Acierto nativo | Acierto Subzero | Tokens entrada nativo | Tokens entrada Subzero | Costo nativo | Costo Subzero |
 | :--- | :---: | :---: | ---: | ---: | ---: | ---: |
 | `expr-parser` | 3/3 | 3/3 | 98,717 | **19,958** | $0.0705 | **$0.0370** |
 | `csv-normalizer` | 3/3 | 3/3 | 104,732 | **12,116** | $0.0845 | **$0.0365** |
@@ -140,17 +140,17 @@ Cada turno paga por el prompt del sistema y los esquemas de herramientas antes d
 | Fuente | Herramientas enviadas por turno | Prompt estático + esquemas | Tokens aprox. |
 | :--- | :---: | :---: | ---: |
 | Subagente nativo de DSH | 34 | Prefijo del harness auditado ([fuente](https://arxiv.org/abs/2612.02442)) | ~6,500 |
-| **Sub Zero** | **1** (`bash`) | Prompt de 208 palabras (1,268 caracteres) + esquema de 752 caracteres = **2,020 caracteres** | **~505** |
+| **Subzero** | **1** (`bash`) | Prompt de 208 palabras (1,268 caracteres) + esquema de 752 caracteres = **2,020 caracteres** | **~505** |
 
-**Límites.** El benchmark 1 cubre 6 tareas autocontenidas en 1 modelo y 1 host (rango de tokens de entrada: nativo de 24.7k a 263.5k, Sub Zero de 1.4k a 96.7k). Los 4 fallos de `ledger-report` ocurrieron cuando el resumen del chat de un subagente mencionaba un comportamiento de prorrateo que su archivo `REPORT.md` omitía; los verificadores se congelaron antes de la ejecución. El benchmark 2 es una estimación por número de caracteres a ~4 caracteres/token, no una medición con un tokenizador.
+**Límites.** El benchmark 1 cubre 6 tareas autocontenidas en 1 modelo y 1 host (rango de tokens de entrada: nativo de 24.7k a 263.5k, Subzero de 1.4k a 96.7k). Los 4 fallos de `ledger-report` ocurrieron cuando el resumen del chat de un subagente mencionaba un comportamiento de prorrateo que su archivo `REPORT.md` omitía; los verificadores se congelaron antes de la ejecución. El benchmark 2 es una estimación por número de caracteres a ~4 caracteres/token, no una medición con un tokenizador.
 
 ---
 
 ## ❓ Preguntas frecuentes
 
 <details>
-<summary><strong>¿Sub Zero modifica mi agente principal?</strong></summary>
-No. Tu agente principal conserva sus herramientas, prompts y flujo de aprobación existentes. Sub Zero solo gestiona las tareas delegadas a un subagente.
+<summary><strong>¿Subzero modifica mi agente principal?</strong></summary>
+No. Tu agente principal conserva sus herramientas, prompts y flujo de aprobación existentes. Subzero solo gestiona las tareas delegadas a un subagente.
 </details>
 
 <details>
@@ -160,7 +160,7 @@ Los modelos más pequeños suelen necesitar barandillas estructuradas. La polít
 
 <details>
 <summary><strong>¿Dónde se guardan las transcripciones?</strong></summary>
-Cada subagente escribe en su propio directorio aislado dentro del directorio de estado del host o el directorio temporal del sistema. Sub Zero nunca escribe archivos de sesión en tu repositorio ni envía telemetría.
+Cada subagente escribe en su propio directorio aislado dentro del directorio de estado del host o el directorio temporal del sistema. Subzero nunca escribe archivos de sesión en tu repositorio ni envía telemetría.
 </details>
 
 <details>

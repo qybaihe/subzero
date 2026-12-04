@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="../assets/logo.svg" alt="Sub Zero logo" width="96" />
+<img src="../assets/logo.svg" alt="Subzero logo" width="96" />
 
-# Sub Zero
+# Subzero
 
 **Manusia di loop utama. Subagen dalam satu shell.**
 Subagen dengan loop minimal untuk DeepSeek Harness, Pi, Kimi Code, dan OpenAI Codex, semuanya di atas satu inti TypeScript bersama.
@@ -20,10 +20,10 @@ Subagen dengan loop minimal untuk DeepSeek Harness, Pi, Kimi Code, dan OpenAI Co
 [English](../../README.md) · [简体中文](README_zh.md) · [繁體中文](README_zh-TW.md) · [日本語](README_ja.md) · [한국어](README_ko.md) · [Türkçe](README_tr.md) · [Русский](README_ru.md) · [Tiếng Việt](README_vi.md) · [ไทย](README_th.md) · [Deutsch](README_de.md) · [Español](README_es.md) · [Français](README_fr.md) · [Українська](README_uk.md) · [Polski](README_pl.md) · [Português (Brasil)](README_pt-BR.md) · [العربية](README_ar.md) · [فارسی](README_fa.md) · **Bahasa Indonesia** · [Italiano](README_it.md) · [Ελληνικά](README_el.md) · [മലയാളം](README_ml.md) · [Roman Urdu](README_ur-Latn.md) · [Română](README_ro.md)
 
 <p align="center">
-  <img src="../assets/subzero-banner.svg" alt="Sub Zero banner" width="100%" />
+  <img src="../assets/subzero-banner.svg" alt="Subzero banner" width="100%" />
 </p>
 
-**Sub Zero** memberi subagen dari agen coding Anda satu shell, kendali atas memorinya sendiri, dan pengukur penggunaan secara langsung. Agen utama Anda tetap memiliki alat, pertanyaan, dan persetujuan seperti biasa. Subagen yang didelegasikan berjalan tanpa pengawasan di atas satu inti TypeScript bersama (`@subzero/core`).
+**Subzero** memberi subagen dari agen coding Anda satu shell, kendali atas memorinya sendiri, dan pengukur penggunaan secara langsung. Agen utama Anda tetap memiliki alat, pertanyaan, dan persetujuan seperti biasa. Subagen yang didelegasikan berjalan tanpa pengawasan di atas satu inti TypeScript bersama (`@subzero/core`).
 
 - **Agen utama tetap interaktif.** Tidak ada yang berubah dalam percakapan normal Anda.
 - **Subagen mendapatkan satu alat.** `bash(command, timeout_s, description)` dengan batas waktu yang dipilih oleh model.
@@ -32,7 +32,7 @@ Subagen dengan loop minimal untuk DeepSeek Harness, Pi, Kimi Code, dan OpenAI Co
 - **Sandbox host tetap aktif.** `ctx.shell` pada DSH serta Seatbelt/Landlock pada Codex tetap diwariskan.
 
 > [!NOTE]
-> Sub Zero bekerja paling baik dengan model frontier. Pada model yang lebih kecil, kebijakan default `auto` tetap menggunakan subagen bawaan host Anda.
+> Subzero bekerja paling baik dengan model frontier. Pada model yang lebih kecil, kebijakan default `auto` tetap menggunakan subagen bawaan host Anda.
 
 ---
 
@@ -78,7 +78,7 @@ curl -fsSL https://raw.githubusercontent.com/qybaihe/subzero/main/scripts/instal
 curl -fsSL https://raw.githubusercontent.com/qybaihe/subzero/main/scripts/install.sh | bash -s -- codex
 ```
 
-**Mulai:** jalankan `codex`, buka `/hooks` sekali, lalu setujui hook `SessionStart` milik Sub Zero. Setelah itu, minta Codex untuk mendelegasikan tugas dengan `mcp__subzero__delegate`. Direktori proyek Anda terdeteksi secara otomatis.
+**Mulai:** jalankan `codex`, buka `/hooks` sekali, lalu setujui hook `SessionStart` milik Subzero. Setelah itu, minta Codex untuk mendelegasikan tugas dengan `mcp__subzero__delegate`. Direktori proyek Anda terdeteksi secara otomatis.
 
 ### Lalu minta agen Anda
 
@@ -92,7 +92,7 @@ Delegasikan perbaikan pengujian yang gagal ke subagen. Berikan perintah pengujia
 
 ```mermaid
 flowchart LR
-  A["Anda + Agen utama\n(alat & persetujuan penuh)"] -->|"brief tugas yang jelas"| B["Subagen Sub Zero\n(prompt ~200 kata + bash)"]
+  A["Anda + Agen utama\n(alat & persetujuan penuh)"] -->|"brief tugas yang jelas"| B["Subagen Subzero\n(prompt ~200 kata + bash)"]
   B -->|"jalankan perintah"| C["Shell / sandbox host"]
   C -->|"output"| B
   B <-->|"pangkas riwayat"| D["transcript.json"]
@@ -115,7 +115,7 @@ flowchart LR
 
 36 pengujian subagen nyata pada `kth/kimi-k3.1-pro` (`reasoningEffort: high`) di dalam DeepSeek Harness `0.2.2-rc.5`: 6 tugas coding/riset × 3 putaran bergantian × 2 kelompok. Kedua kelompok menerima prompt tugas yang identik hingga tingkat byte. Data mentah dan skrip tersedia di [`bench/`](../../bench/README.md).
 
-| Metrik (18 pengujian per kelompok) | `spawn` bawaan | Sub Zero | Perubahan |
+| Metrik (18 pengujian per kelompok) | `spawn` bawaan | Subzero | Perubahan |
 | :--- | ---: | ---: | ---: |
 | **Tingkat kelulusan verifikator** | 15/18 (83.3%) | **17/18 (94.4%)** | +2 pengujian lulus |
 | **Rata-rata token input** (termasuk cache) | 122,563 | **21,144** | **-83%** (median -85%) |
@@ -124,7 +124,7 @@ flowchart LR
 | **Rata-rata waktu berjalan (wall time)** | 175.7s | **86.6s** | **-51%** |
 | **Rata-rata pemanggilan model per tugas** | 9.3 | **3.6** | **-61%** |
 
-| Tugas | Lulus bawaan | Lulus Sub Zero | Token input bawaan | Token input Sub Zero | Biaya bawaan | Biaya Sub Zero |
+| Tugas | Lulus bawaan | Lulus Subzero | Token input bawaan | Token input Subzero | Biaya bawaan | Biaya Subzero |
 | :--- | :---: | :---: | ---: | ---: | ---: | ---: |
 | `expr-parser` | 3/3 | 3/3 | 98,717 | **19,958** | $0.0705 | **$0.0370** |
 | `csv-normalizer` | 3/3 | 3/3 | 104,732 | **12,116** | $0.0845 | **$0.0365** |
@@ -140,17 +140,17 @@ Setiap giliran membebankan biaya untuk prompt sistem dan skema alat sebelum teks
 | Sumber | Alat dikirim setiap giliran | Prompt statis + skema | Perkiraan token |
 | :--- | :---: | :---: | ---: |
 | Subagen bawaan DSH | 34 | Prefiks harness yang telah diaudit ([sumber](https://arxiv.org/abs/2612.02442)) | ~6,500 |
-| **Sub Zero** | **1** (`bash`) | Prompt 208 kata (1,268 karakter) + skema 752 karakter = **2,020 karakter** | **~505** |
+| **Subzero** | **1** (`bash`) | Prompt 208 kata (1,268 karakter) + skema 752 karakter = **2,020 karakter** | **~505** |
 
-**Batasan.** Benchmark 1 mencakup 6 tugas mandiri pada 1 model dan 1 host (rentang token input: bawaan 24.7k hingga 263.5k, Sub Zero 1.4k hingga 96.7k). Keempat kegagalan pada `ledger-report` terjadi ketika ringkasan chat subagen menyebutkan perilaku prorata yang dihilangkan dalam file `REPORT.md` miliknya; verifikator telah dibekukan sebelum pengujian dijalankan. Benchmark 2 adalah estimasi jumlah karakter sekitar ~4 karakter/token, bukan pengukuran dengan tokenizer.
+**Batasan.** Benchmark 1 mencakup 6 tugas mandiri pada 1 model dan 1 host (rentang token input: bawaan 24.7k hingga 263.5k, Subzero 1.4k hingga 96.7k). Keempat kegagalan pada `ledger-report` terjadi ketika ringkasan chat subagen menyebutkan perilaku prorata yang dihilangkan dalam file `REPORT.md` miliknya; verifikator telah dibekukan sebelum pengujian dijalankan. Benchmark 2 adalah estimasi jumlah karakter sekitar ~4 karakter/token, bukan pengukuran dengan tokenizer.
 
 ---
 
 ## ❓ FAQ
 
 <details>
-<summary><strong>Apakah Sub Zero mengubah agen utama saya?</strong></summary>
-Tidak. Agen utama Anda tetap mempertahankan alat, prompt, dan alur persetujuan yang sudah ada. Sub Zero hanya menangani tugas yang didelegasikan ke subagen.
+<summary><strong>Apakah Subzero mengubah agen utama saya?</strong></summary>
+Tidak. Agen utama Anda tetap mempertahankan alat, prompt, dan alur persetujuan yang sudah ada. Subzero hanya menangani tugas yang didelegasikan ke subagen.
 </details>
 
 <details>
@@ -160,7 +160,7 @@ Model yang lebih kecil sering kali membutuhkan pagar pengaman (guardrails) yang 
 
 <details>
 <summary><strong>Di mana transkrip disimpan?</strong></summary>
-Setiap subagen menulis ke direktori terisolasi miliknya sendiri di bawah direktori state host atau direktori temp sistem. Sub Zero tidak pernah menulis file sesi ke dalam repositori Anda dan tidak mengirimkan telemetri apa pun.
+Setiap subagen menulis ke direktori terisolasi miliknya sendiri di bawah direktori state host atau direktori temp sistem. Subzero tidak pernah menulis file sesi ke dalam repositori Anda dan tidak mengirimkan telemetri apa pun.
 </details>
 
 <details>

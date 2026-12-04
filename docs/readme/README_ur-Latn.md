@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="../assets/logo.svg" alt="Sub Zero logo" width="96" />
+<img src="../assets/logo.svg" alt="Subzero logo" width="96" />
 
-# Sub Zero
+# Subzero
 
 **Main loop mein insaan. Subagents aik hi shell par.**
 DeepSeek Harness, Pi, Kimi Code aur OpenAI Codex ke liye minimal-loop subagents, sab aik shared TypeScript core par.
@@ -20,10 +20,10 @@ DeepSeek Harness, Pi, Kimi Code aur OpenAI Codex ke liye minimal-loop subagents,
 [English](../../README.md) · [简体中文](README_zh.md) · [繁體中文](README_zh-TW.md) · [日本語](README_ja.md) · [한국어](README_ko.md) · [Türkçe](README_tr.md) · [Русский](README_ru.md) · [Tiếng Việt](README_vi.md) · [ไทย](README_th.md) · [Deutsch](README_de.md) · [Español](README_es.md) · [Français](README_fr.md) · [Українська](README_uk.md) · [Polski](README_pl.md) · [Português (Brasil)](README_pt-BR.md) · [العربية](README_ar.md) · [فارسی](README_fa.md) · [Bahasa Indonesia](README_id.md) · [Italiano](README_it.md) · [Ελληνικά](README_el.md) · [മലയാളം](README_ml.md) · **Roman Urdu** · [Română](README_ro.md)
 
 <p align="center">
-  <img src="../assets/subzero-banner.svg" alt="Sub Zero banner" width="100%" />
+  <img src="../assets/subzero-banner.svg" alt="Subzero banner" width="100%" />
 </p>
 
-**Sub Zero** aap ke coding agent ke subagents ko aik shell, un ki apni memory par control, aur aik live usage meter deta hai. Aap ka main agent apne mamool ke tools, sawalaat aur approvals rakhta hai. Delegate kiye gaye subagents aik shared TypeScript core (`@subzero/core`) par baghair nigrani ke (unattended) chalte hain.
+**Subzero** aap ke coding agent ke subagents ko aik shell, un ki apni memory par control, aur aik live usage meter deta hai. Aap ka main agent apne mamool ke tools, sawalaat aur approvals rakhta hai. Delegate kiye gaye subagents aik shared TypeScript core (`@subzero/core`) par baghair nigrani ke (unattended) chalte hain.
 
 - **Main agent interactive rehta hai.** Aap ki mamool ki guftagu mein koi tabdeeli nahi aati.
 - **Subagents ko aik hi tool milta hai.** `bash(command, timeout_s, description)`, jis mein timeouts model khud chunta hai.
@@ -32,7 +32,7 @@ DeepSeek Harness, Pi, Kimi Code aur OpenAI Codex ke liye minimal-loop subagents,
 - **Host ka sandbox on rehta hai.** DSH `ctx.shell` aur Codex Seatbelt/Landlock inherit hote hain.
 
 > [!NOTE]
-> Sub Zero frontier models ke saath sab se behtar kaam karta hai. Chhote models par, default `auto` policy aap ke host ke native subagent ko hi rakhti hai.
+> Subzero frontier models ke saath sab se behtar kaam karta hai. Chhote models par, default `auto` policy aap ke host ke native subagent ko hi rakhti hai.
 
 ---
 
@@ -78,7 +78,7 @@ curl -fsSL https://raw.githubusercontent.com/qybaihe/subzero/main/scripts/instal
 curl -fsSL https://raw.githubusercontent.com/qybaihe/subzero/main/scripts/install.sh | bash -s -- codex
 ```
 
-**Start:** `codex` chalayein, aik dafa `/hooks` kholein, aur Sub Zero ke `SessionStart` hook ko approve karein. Phir Codex se kahein ke `mcp__subzero__delegate` ke zariye koi task delegate kare. Aap ka project directory khud ba khud detect ho jata hai.
+**Start:** `codex` chalayein, aik dafa `/hooks` kholein, aur Subzero ke `SessionStart` hook ko approve karein. Phir Codex se kahein ke `mcp__subzero__delegate` ke zariye koi task delegate kare. Aap ka project directory khud ba khud detect ho jata hai.
 
 ### Phir apne agent se kahein
 
@@ -92,7 +92,7 @@ Fail hone wale tests theek karne ka kaam aik subagent ko delegate karo. Use test
 
 ```mermaid
 flowchart LR
-  A["Aap + Main agent\n(mukammal tools aur approvals)"] -->|"wazeh task brief"| B["Sub Zero subagent\n(~200 lafzon ka prompt + bash)"]
+  A["Aap + Main agent\n(mukammal tools aur approvals)"] -->|"wazeh task brief"| B["Subzero subagent\n(~200 lafzon ka prompt + bash)"]
   B -->|"command chalao"| C["Host shell / sandbox"]
   C -->|"output"| B
   B <-->|"history prune karo"| D["transcript.json"]
@@ -115,7 +115,7 @@ flowchart LR
 
 DeepSeek Harness `0.2.2-rc.5` ke andar `kth/kimi-k3.1-pro` (`reasoningEffort: high`) par 36 asli subagent runs: 6 coding/research tasks × 3 alternating rounds × 2 arms. Dono arms ko bilkul aik jaise (byte-identical) task prompts diye gaye. Raw data aur scripts [`bench/`](../../bench/README.md) mein mojood hain.
 
-| Metric (har arm mein 18 runs) | Native `spawn` | Sub Zero | Tabdeeli |
+| Metric (har arm mein 18 runs) | Native `spawn` | Subzero | Tabdeeli |
 | :--- | ---: | ---: | ---: |
 | **Verifier pass rate** | 15/18 (83.3%) | **17/18 (94.4%)** | +2 pass runs |
 | **Average input tokens** (cache samet) | 122,563 | **21,144** | **-83%** (median -85%) |
@@ -124,7 +124,7 @@ DeepSeek Harness `0.2.2-rc.5` ke andar `kth/kimi-k3.1-pro` (`reasoningEffort: hi
 | **Average wall time** | 175.7s | **86.6s** | **-51%** |
 | **Har task par average model calls** | 9.3 | **3.6** | **-61%** |
 
-| Task | Native pass | Sub Zero pass | Native in-tok | Sub Zero in-tok | Native cost | Sub Zero cost |
+| Task | Native pass | Subzero pass | Native in-tok | Subzero in-tok | Native cost | Subzero cost |
 | :--- | :---: | :---: | ---: | ---: | ---: | ---: |
 | `expr-parser` | 3/3 | 3/3 | 98,717 | **19,958** | $0.0705 | **$0.0370** |
 | `csv-normalizer` | 3/3 | 3/3 | 104,732 | **12,116** | $0.0845 | **$0.0365** |
@@ -140,17 +140,17 @@ Kisi bhi task ke text se pehle har turn par system prompt aur tool schemas ki co
 | Source | Har turn bheje gaye tools | Static prompt + schemas | Taqribi tokens |
 | :--- | :---: | :---: | ---: |
 | Native DSH subagent | 34 | Audit kiya gaya harness prefix ([source](https://arxiv.org/abs/2612.02442)) | ~6,500 |
-| **Sub Zero** | **1** (`bash`) | 208 lafzon ka prompt (1,268 chars) + 752-char schema = **2,020 chars** | **~505** |
+| **Subzero** | **1** (`bash`) | 208 lafzon ka prompt (1,268 chars) + 752-char schema = **2,020 chars** | **~505** |
 
-**Hadood (Limits).** Benchmark 1 mein 1 model aur 1 host par 6 self-contained tasks shamil hain (input-token range: native 24.7k se 263.5k tak, Sub Zero 1.4k se 96.7k tak). `ledger-report` ki 4 failures tab hui jab aik subagent ke chat summary mein proration behavior ka zikr tha jo us ke `REPORT.md` file mein shamil nahi tha; run shuru hone se pehle verifiers freeze kiye gaye the. Benchmark 2 ~4 chars/token ke hisaab se character-count ka aik estimate hai, tokenizer ki paimaish nahi.
+**Hadood (Limits).** Benchmark 1 mein 1 model aur 1 host par 6 self-contained tasks shamil hain (input-token range: native 24.7k se 263.5k tak, Subzero 1.4k se 96.7k tak). `ledger-report` ki 4 failures tab hui jab aik subagent ke chat summary mein proration behavior ka zikr tha jo us ke `REPORT.md` file mein shamil nahi tha; run shuru hone se pehle verifiers freeze kiye gaye the. Benchmark 2 ~4 chars/token ke hisaab se character-count ka aik estimate hai, tokenizer ki paimaish nahi.
 
 ---
 
 ## ❓ Aksar poochhe jane wale sawalaat (FAQ)
 
 <details>
-<summary><strong>Kya Sub Zero mere main agent ko badalta hai?</strong></summary>
-Nahi. Aap ka main agent apne mojooda tools, prompts aur approval flow barqarar rakhta hai. Sub Zero sirf un tasks ko handle karta hai jo kisi subagent ko delegate kiye jate hain.
+<summary><strong>Kya Subzero mere main agent ko badalta hai?</strong></summary>
+Nahi. Aap ka main agent apne mojooda tools, prompts aur approval flow barqarar rakhta hai. Subzero sirf un tasks ko handle karta hai jo kisi subagent ko delegate kiye jate hain.
 </details>
 
 <details>
@@ -160,7 +160,7 @@ Chhote models ko aksar structured guardrails ki zaroorat hoti hai. Default `auto
 
 <details>
 <summary><strong>Transcripts kahan store hote hain?</strong></summary>
-Har subagent host state directory ya system temp directory ke andar apni alag (isolated) directory mein likhta hai. Sub Zero aap ke repository mein kabhi session files nahi likhta, aur koi telemetry nahi bhejta.
+Har subagent host state directory ya system temp directory ke andar apni alag (isolated) directory mein likhta hai. Subzero aap ke repository mein kabhi session files nahi likhta, aur koi telemetry nahi bhejta.
 </details>
 
 <details>

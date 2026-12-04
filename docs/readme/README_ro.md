@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="../assets/logo.svg" alt="Sub Zero logo" width="96" />
+<img src="../assets/logo.svg" alt="Subzero logo" width="96" />
 
-# Sub Zero
+# Subzero
 
 **Omul în bucla principală. Subagenți pe un singur shell.**
 Subagenți cu buclă minimă pentru DeepSeek Harness, Pi, Kimi Code și OpenAI Codex, toți pe un singur nucleu TypeScript partajat.
@@ -20,10 +20,10 @@ Subagenți cu buclă minimă pentru DeepSeek Harness, Pi, Kimi Code și OpenAI C
 [English](../../README.md) · [简体中文](README_zh.md) · [繁體中文](README_zh-TW.md) · [日本語](README_ja.md) · [한국어](README_ko.md) · [Türkçe](README_tr.md) · [Русский](README_ru.md) · [Tiếng Việt](README_vi.md) · [ไทย](README_th.md) · [Deutsch](README_de.md) · [Español](README_es.md) · [Français](README_fr.md) · [Українська](README_uk.md) · [Polski](README_pl.md) · [Português (Brasil)](README_pt-BR.md) · [العربية](README_ar.md) · [فارسی](README_fa.md) · [Bahasa Indonesia](README_id.md) · [Italiano](README_it.md) · [Ελληνικά](README_el.md) · [മലയാളം](README_ml.md) · [Roman Urdu](README_ur-Latn.md) · **Română**
 
 <p align="center">
-  <img src="../assets/subzero-banner.svg" alt="Sub Zero banner" width="100%" />
+  <img src="../assets/subzero-banner.svg" alt="Subzero banner" width="100%" />
 </p>
 
-**Sub Zero** le oferă subagenților agentului tău de codare un singur shell, control asupra propriei memorii și un contor de utilizare în timp real. Agentul tău principal își păstrează instrumentele, întrebările și aprobările obișnuite. Subagenții cărora le deleghi sarcini rulează nesupravegheați pe un singur nucleu TypeScript partajat (`@subzero/core`).
+**Subzero** le oferă subagenților agentului tău de codare un singur shell, control asupra propriei memorii și un contor de utilizare în timp real. Agentul tău principal își păstrează instrumentele, întrebările și aprobările obișnuite. Subagenții cărora le deleghi sarcini rulează nesupravegheați pe un singur nucleu TypeScript partajat (`@subzero/core`).
 
 - **Agentul principal rămâne interactiv.** Nimic nu se schimbă în conversația ta obișnuite.
 - **Subagenții primesc un singur instrument.** `bash(command, timeout_s, description)` cu timpi de expirare (timeout) aleși de model.
@@ -32,7 +32,7 @@ Subagenți cu buclă minimă pentru DeepSeek Harness, Pi, Kimi Code și OpenAI C
 - **Sandbox-ul gazdei rămâne activ.** DSH `ctx.shell` și Codex Seatbelt/Landlock sunt moștenite.
 
 > [!NOTE]
-> Sub Zero funcționează cel mai bine cu modelele de frontieră (frontier). La modelele mai mici, politica implicită `auto` păstrează subagentul nativ al gazdei tale.
+> Subzero funcționează cel mai bine cu modelele de frontieră (frontier). La modelele mai mici, politica implicită `auto` păstrează subagentul nativ al gazdei tale.
 
 ---
 
@@ -78,7 +78,7 @@ curl -fsSL https://raw.githubusercontent.com/qybaihe/subzero/main/scripts/instal
 curl -fsSL https://raw.githubusercontent.com/qybaihe/subzero/main/scripts/install.sh | bash -s -- codex
 ```
 
-**Pornire:** rulează `codex`, deschide `/hooks` o dată și aprobă hook-ul `SessionStart` al Sub Zero. Apoi cere-i lui Codex să delege o sarcină cu `mcp__subzero__delegate`. Directorul proiectului tău este detectat automat.
+**Pornire:** rulează `codex`, deschide `/hooks` o dată și aprobă hook-ul `SessionStart` al Subzero. Apoi cere-i lui Codex să delege o sarcină cu `mcp__subzero__delegate`. Directorul proiectului tău este detectat automat.
 
 ### Apoi cere-i agentului tău
 
@@ -92,7 +92,7 @@ Deleagă repararea testelor care eșuează unui subagent. Dă-i comanda de rular
 
 ```mermaid
 flowchart LR
-  A["Tu + Agentul principal\n(instrumente și aprobări complete)"] -->|"descriere clară a sarcinii"| B["Subagent Sub Zero\n(prompt de ~200 de cuvinte + bash)"]
+  A["Tu + Agentul principal\n(instrumente și aprobări complete)"] -->|"descriere clară a sarcinii"| B["Subagent Subzero\n(prompt de ~200 de cuvinte + bash)"]
   B -->|"rulează comanda"| C["Shell / sandbox al gazdei"]
   C -->|"rezultat"| B
   B <-->|"curăță istoricul"| D["transcript.json"]
@@ -115,7 +115,7 @@ flowchart LR
 
 36 de rulări reale de subagenți pe `kth/kimi-k3.1-pro` (`reasoningEffort: high`) în interiorul DeepSeek Harness `0.2.2-rc.5`: 6 sarcini de programare/cercetare × 3 runde alternante × 2 grupuri. Ambele grupuri au primit prompturi de sarcini identice la nivel de byte. Datele brute și scripturile se află în [`bench/`](../../bench/README.md).
 
-| Metrică (18 rulări per grup) | `spawn` nativ | Sub Zero | Modificare |
+| Metrică (18 rulări per grup) | `spawn` nativ | Subzero | Modificare |
 | :--- | ---: | ---: | ---: |
 | **Rata de trecere a verificatorului** | 15/18 (83.3%) | **17/18 (94.4%)** | +2 rulări trecute |
 | **Token-uri medii de intrare** (incl. cache) | 122,563 | **21,144** | **-83%** (mediană -85%) |
@@ -124,7 +124,7 @@ flowchart LR
 | **Timp mediu de execuție** | 175.7s | **86.6s** | **-51%** |
 | **Apeluri medii către model per sarcină** | 9.3 | **3.6** | **-61%** |
 
-| Sarcină | Treceri native | Treceri Sub Zero | Token-uri intrare native | Token-uri intrare Sub Zero | Cost nativ | Cost Sub Zero |
+| Sarcină | Treceri native | Treceri Subzero | Token-uri intrare native | Token-uri intrare Subzero | Cost nativ | Cost Subzero |
 | :--- | :---: | :---: | ---: | ---: | ---: | ---: |
 | `expr-parser` | 3/3 | 3/3 | 98,717 | **19,958** | $0.0705 | **$0.0370** |
 | `csv-normalizer` | 3/3 | 3/3 | 104,732 | **12,116** | $0.0845 | **$0.0365** |
@@ -140,17 +140,17 @@ Fiecare tură plătește promptul de sistem și schemele instrumentelor înainte
 | Sursă | Instrumente trimise la fiecare tură | Prompt static + scheme | Token-uri aproximative |
 | :--- | :---: | :---: | ---: |
 | Subagent DSH nativ | 34 | Prefix de harness auditat ([sursă](https://arxiv.org/abs/2612.02442)) | ~6,500 |
-| **Sub Zero** | **1** (`bash`) | Prompt de 208 cuvinte (1,268 caractere) + schemă de 752 caractere = **2,020 caractere** | **~505** |
+| **Subzero** | **1** (`bash`) | Prompt de 208 cuvinte (1,268 caractere) + schemă de 752 caractere = **2,020 caractere** | **~505** |
 
-**Limitări.** Benchmark-ul 1 acoperă 6 sarcini independente pe 1 model și 1 gazdă (interval de token-uri de intrare: nativ de la 24.7k la 263.5k, Sub Zero de la 1.4k la 96.7k). Cele 4 eșecuri de la `ledger-report` au apărut atunci când rezumatul din chat al unui subagent a menționat un comportament de calcul proporțional (proration) pe care fișierul său `REPORT.md` l-a omis; verificatorii au fost înghețați înainte de rulare. Benchmark-ul 2 este o estimare pe baza numărului de caractere la ~4 caractere/token, nu o măsurătoare cu tokenizer.
+**Limitări.** Benchmark-ul 1 acoperă 6 sarcini independente pe 1 model și 1 gazdă (interval de token-uri de intrare: nativ de la 24.7k la 263.5k, Subzero de la 1.4k la 96.7k). Cele 4 eșecuri de la `ledger-report` au apărut atunci când rezumatul din chat al unui subagent a menționat un comportament de calcul proporțional (proration) pe care fișierul său `REPORT.md` l-a omis; verificatorii au fost înghețați înainte de rulare. Benchmark-ul 2 este o estimare pe baza numărului de caractere la ~4 caractere/token, nu o măsurătoare cu tokenizer.
 
 ---
 
 ## ❓ Întrebări frecvente (FAQ)
 
 <details>
-<summary><strong>Îmi schimbă Sub Zero agentul principal?</strong></summary>
-Nu. Agentul tău principal își păstrează instrumentele, prompturile și fluxul de aprobare existente. Sub Zero gestionează doar sarcinile delegate unui subagent.
+<summary><strong>Îmi schimbă Subzero agentul principal?</strong></summary>
+Nu. Agentul tău principal își păstrează instrumentele, prompturile și fluxul de aprobare existente. Subzero gestionează doar sarcinile delegate unui subagent.
 </details>
 
 <details>
@@ -160,7 +160,7 @@ Modelele mai mici au adesea nevoie de limite structurate (guardrails). Politica 
 
 <details>
 <summary><strong>Unde sunt stocate transcrierile?</strong></summary>
-Fiecare subagent scrie în propriul director izolat, aflat sub directorul de stare al gazdei sau sub directorul temporar al sistemului. Sub Zero nu scrie niciodată fișiere de sesiune în repository-ul tău și nu trimite telemetrie.
+Fiecare subagent scrie în propriul director izolat, aflat sub directorul de stare al gazdei sau sub directorul temporar al sistemului. Subzero nu scrie niciodată fișiere de sesiune în repository-ul tău și nu trimite telemetrie.
 </details>
 
 <details>

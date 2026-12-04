@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="../assets/logo.svg" alt="Sub Zero logo" width="96" />
+<img src="../assets/logo.svg" alt="Subzero logo" width="96" />
 
-# Sub Zero
+# Subzero
 
 **الإنسان في الحلقة الرئيسية. وكلاء فرعيون على موجه أوامر واحد.**
 وكلاء فرعيون بحلقة دنيا لكل من DeepSeek Harness وPi وKimi Code وOpenAI Codex، جميعهم على نواة TypeScript واحدة مشتركة.
@@ -20,10 +20,10 @@
 [English](../../README.md) · [简体中文](README_zh.md) · [繁體中文](README_zh-TW.md) · [日本語](README_ja.md) · [한국어](README_ko.md) · [Türkçe](README_tr.md) · [Русский](README_ru.md) · [Tiếng Việt](README_vi.md) · [ไทย](README_th.md) · [Deutsch](README_de.md) · [Español](README_es.md) · [Français](README_fr.md) · [Українська](README_uk.md) · [Polski](README_pl.md) · [Português (Brasil)](README_pt-BR.md) · **العربية** · [فارسی](README_fa.md) · [Bahasa Indonesia](README_id.md) · [Italiano](README_it.md) · [Ελληνικά](README_el.md) · [മലയാളം](README_ml.md) · [Roman Urdu](README_ur-Latn.md) · [Română](README_ro.md)
 
 <p align="center">
-  <img src="../assets/subzero-banner.svg" alt="Sub Zero banner" width="100%" />
+  <img src="../assets/subzero-banner.svg" alt="Subzero banner" width="100%" />
 </p>
 
-يمنح **Sub Zero** الوكلاء الفرعيين لوكيل البرمجة الخاص بك موجه أوامر واحدًا، وتحكمًا في ذاكرتهم الخاصة، وعدادًا مباشرًا للاستهلاك. يحتفظ وكيلك الرئيسي بأدواته المعتادة وأسئلته وموافقاته. ويعمل الوكلاء الفرعيون المفوَّضون دون إشراف على نواة TypeScript واحدة مشتركة (`@subzero/core`).
+يمنح **Subzero** الوكلاء الفرعيين لوكيل البرمجة الخاص بك موجه أوامر واحدًا، وتحكمًا في ذاكرتهم الخاصة، وعدادًا مباشرًا للاستهلاك. يحتفظ وكيلك الرئيسي بأدواته المعتادة وأسئلته وموافقاته. ويعمل الوكلاء الفرعيون المفوَّضون دون إشراف على نواة TypeScript واحدة مشتركة (`@subzero/core`).
 
 - **يبقى الوكيل الرئيسي تفاعليًا.** لا يتغير شيء في محادثتك المعتادة.
 - **يحصل الوكلاء الفرعيون على أداة واحدة.** الأداة هي `bash(command, timeout_s, description)` مع مهلات زمنية يختارها النموذج.
@@ -32,7 +32,7 @@
 - **تظل بيئة العزل (sandbox) للمضيف مفعّلة.** يتم توريث `ctx.shell` في DSH وSeatbelt/Landlock في Codex.
 
 > [!NOTE]
-> يعمل Sub Zero بأفضل شكل مع النماذج المتقدمة (frontier models). وفي النماذج الأصغر، تحافظ سياسة `auto` الافتراضية على الوكيل الفرعي الأصلي للمضيف.
+> يعمل Subzero بأفضل شكل مع النماذج المتقدمة (frontier models). وفي النماذج الأصغر، تحافظ سياسة `auto` الافتراضية على الوكيل الفرعي الأصلي للمضيف.
 
 ---
 
@@ -78,7 +78,7 @@ curl -fsSL https://raw.githubusercontent.com/qybaihe/subzero/main/scripts/instal
 curl -fsSL https://raw.githubusercontent.com/qybaihe/subzero/main/scripts/install.sh | bash -s -- codex
 ```
 
-**البدء:** شغّل `codex`، وافتح `/hooks` مرة واحدة، ووافق على خطاف `SessionStart` الخاص بـ Sub Zero. ثم اطلب من Codex تفويض مهمة باستخدام `mcp__subzero__delegate`. يتم اكتشاف مجلد مشروعك تلقائيًا.
+**البدء:** شغّل `codex`، وافتح `/hooks` مرة واحدة، ووافق على خطاف `SessionStart` الخاص بـ Subzero. ثم اطلب من Codex تفويض مهمة باستخدام `mcp__subzero__delegate`. يتم اكتشاف مجلد مشروعك تلقائيًا.
 
 ### ثم اطلب من وكيلك
 
@@ -92,7 +92,7 @@ curl -fsSL https://raw.githubusercontent.com/qybaihe/subzero/main/scripts/instal
 
 ```mermaid
 flowchart LR
-  A["You + Main agent\n(full tools & approvals)"] -->|"clear task brief"| B["Sub Zero subagent\n(~200-word prompt + bash)"]
+  A["You + Main agent\n(full tools & approvals)"] -->|"clear task brief"| B["Subzero subagent\n(~200-word prompt + bash)"]
   B -->|"run command"| C["Host shell / sandbox"]
   C -->|"output"| B
   B <-->|"prune history"| D["transcript.json"]
@@ -115,7 +115,7 @@ flowchart LR
 
 36 تشغيلًا حقيقيًا لوكيل فرعي على `kth/kimi-k3.1-pro` (`reasoningEffort: high`) داخل DeepSeek Harness `0.2.2-rc.5`: 6 مهام برمجية وبحثية × 3 جولات متناوبة × مجموعتين. تلقت كلتا المجموعتين موجهات مهام متطابقة بايتًا ببايت. توجد البيانات الخام والسكربتات في [`bench/`](../../bench/README.md).
 
-| المقياس (18 تشغيلًا لكل مجموعة) | `spawn` الأصلي | Sub Zero | التغيير |
+| المقياس (18 تشغيلًا لكل مجموعة) | `spawn` الأصلي | Subzero | التغيير |
 | :--- | ---: | ---: | ---: |
 | **معدل اجتياز المدقق** | 15/18 (83.3%) | **17/18 (94.4%)** | +2 تشغيلات ناجحة |
 | **متوسط رموز الإدخال** (شاملاً الذاكرة المؤقتة) | 122,563 | **21,144** | **-83%** (الوسيط -85%) |
@@ -124,7 +124,7 @@ flowchart LR
 | **متوسط الزمن الفعلي المنقضي** | 175.7s | **86.6s** | **-51%** |
 | **متوسط استدعاءات النموذج لكل مهمة** | 9.3 | **3.6** | **-61%** |
 
-| المهمة | نجاح الأصلي | نجاح Sub Zero | رموز الإدخال (الأصلي) | رموز الإدخال (Sub Zero) | تكلفة الأصلي | تكلفة Sub Zero |
+| المهمة | نجاح الأصلي | نجاح Subzero | رموز الإدخال (الأصلي) | رموز الإدخال (Subzero) | تكلفة الأصلي | تكلفة Subzero |
 | :--- | :---: | :---: | ---: | ---: | ---: | ---: |
 | `expr-parser` | 3/3 | 3/3 | 98,717 | **19,958** | $0.0705 | **$0.0370** |
 | `csv-normalizer` | 3/3 | 3/3 | 104,732 | **12,116** | $0.0845 | **$0.0365** |
@@ -140,17 +140,17 @@ flowchart LR
 | المصدر | الأدوات المرسلة في كل دور | الموجه الثابت + المخططات | الرموز التقريبية |
 | :--- | :---: | :---: | ---: |
 | الوكيل الفرعي الأصلي في DSH | 34 | بادئة الحاضنة المدققة ([المصدر](https://arxiv.org/abs/2612.02442)) | ~6,500 |
-| **Sub Zero** | **1** (`bash`) | موجه من 208 كلمات (1,268 حرفًا) + مخطط من 752 حرفًا = **2,020 حرفًا** | **~505** |
+| **Subzero** | **1** (`bash`) | موجه من 208 كلمات (1,268 حرفًا) + مخطط من 752 حرفًا = **2,020 حرفًا** | **~505** |
 
-**الحدود.** يغطي مقياس الأداء 1 ست مهام مستقلة بذاتها على نموذج واحد ومضيف واحد (نطاق رموز الإدخال: الأصلي من 24.7k إلى 263.5k، وSub Zero من 1.4k إلى 96.7k). وقعت حالات الفشل الأربع في `ledger-report` عندما ذكر ملخص الدردشة لوكيل فرعي سلوك التسعير التناسبي الذي أغفله ملف `REPORT.md` الخاص به؛ وتم تجميد المدققين قبل التشغيل. مقياس الأداء 2 هو تقدير لعدد الأحرف بمعدل ~4 أحرف لكل رمز، وليس قياسًا بأداة ترميز (tokenizer).
+**الحدود.** يغطي مقياس الأداء 1 ست مهام مستقلة بذاتها على نموذج واحد ومضيف واحد (نطاق رموز الإدخال: الأصلي من 24.7k إلى 263.5k، وSubzero من 1.4k إلى 96.7k). وقعت حالات الفشل الأربع في `ledger-report` عندما ذكر ملخص الدردشة لوكيل فرعي سلوك التسعير التناسبي الذي أغفله ملف `REPORT.md` الخاص به؛ وتم تجميد المدققين قبل التشغيل. مقياس الأداء 2 هو تقدير لعدد الأحرف بمعدل ~4 أحرف لكل رمز، وليس قياسًا بأداة ترميز (tokenizer).
 
 ---
 
 ## ❓ الأسئلة الشائعة
 
 <details>
-<summary><strong>هل يغيّر Sub Zero وكيلي الرئيسي؟</strong></summary>
-لا. يحتفظ وكيلك الرئيسي بأدواته وموجهاته وتدفق الموافقات الحالي. يتولى Sub Zero فقط المهام المفوضة إلى وكيل فرعي.
+<summary><strong>هل يغيّر Subzero وكيلي الرئيسي؟</strong></summary>
+لا. يحتفظ وكيلك الرئيسي بأدواته وموجهاته وتدفق الموافقات الحالي. يتولى Subzero فقط المهام المفوضة إلى وكيل فرعي.
 </details>
 
 <details>
@@ -160,7 +160,7 @@ flowchart LR
 
 <details>
 <summary><strong>أين تُخزَّن النصوص المسجلة (transcripts)؟</strong></summary>
-يكتب كل وكيل فرعي في مجلده المعزول الخاص ضمن مجلد حالة المضيف أو المجلد المؤقت للنظام. لا يكتب Sub Zero أبدًا ملفات الجلسات في مستودعك، ولا يرسل أي بيانات قياس عن بُعد (telemetry).
+يكتب كل وكيل فرعي في مجلده المعزول الخاص ضمن مجلد حالة المضيف أو المجلد المؤقت للنظام. لا يكتب Subzero أبدًا ملفات الجلسات في مستودعك، ولا يرسل أي بيانات قياس عن بُعد (telemetry).
 </details>
 
 <details>

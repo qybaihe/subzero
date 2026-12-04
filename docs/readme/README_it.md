@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="../assets/logo.svg" alt="Sub Zero logo" width="96" />
+<img src="../assets/logo.svg" alt="Subzero logo" width="96" />
 
-# Sub Zero
+# Subzero
 
 **Umano nel loop principale. Subagent su una singola shell.**
 Subagent a loop minimo per DeepSeek Harness, Pi, Kimi Code e OpenAI Codex, tutti su un unico core TypeScript condiviso.
@@ -20,10 +20,10 @@ Subagent a loop minimo per DeepSeek Harness, Pi, Kimi Code e OpenAI Codex, tutti
 [English](../../README.md) · [简体中文](README_zh.md) · [繁體中文](README_zh-TW.md) · [日本語](README_ja.md) · [한국어](README_ko.md) · [Türkçe](README_tr.md) · [Русский](README_ru.md) · [Tiếng Việt](README_vi.md) · [ไทย](README_th.md) · [Deutsch](README_de.md) · [Español](README_es.md) · [Français](README_fr.md) · [Українська](README_uk.md) · [Polski](README_pl.md) · [Português (Brasil)](README_pt-BR.md) · [العربية](README_ar.md) · [فارسی](README_fa.md) · [Bahasa Indonesia](README_id.md) · **Italiano** · [Ελληνικά](README_el.md) · [മലയാളം](README_ml.md) · [Roman Urdu](README_ur-Latn.md) · [Română](README_ro.md)
 
 <p align="center">
-  <img src="../assets/subzero-banner.svg" alt="Sub Zero banner" width="100%" />
+  <img src="../assets/subzero-banner.svg" alt="Subzero banner" width="100%" />
 </p>
 
-**Sub Zero** offre ai subagent del tuo coding agent una singola shell, il controllo sulla propria memoria e un contatore dei consumi in tempo reale. Il tuo agente principale conserva i suoi normali strumenti, domande e approvazioni. I subagent delegati operano senza supervisione su un unico core TypeScript condiviso (`@subzero/core`).
+**Subzero** offre ai subagent del tuo coding agent una singola shell, il controllo sulla propria memoria e un contatore dei consumi in tempo reale. Il tuo agente principale conserva i suoi normali strumenti, domande e approvazioni. I subagent delegati operano senza supervisione su un unico core TypeScript condiviso (`@subzero/core`).
 
 - **L'agente principale resta interattivo.** Nulla cambia nella tua normale conversazione.
 - **I subagent ricevono un solo strumento.** `bash(command, timeout_s, description)` con timeout scelti dal modello.
@@ -32,7 +32,7 @@ Subagent a loop minimo per DeepSeek Harness, Pi, Kimi Code e OpenAI Codex, tutti
 - **La sandbox dell'host resta attiva.** DSH `ctx.shell` e Codex Seatbelt/Landlock vengono ereditati.
 
 > [!NOTE]
-> Sub Zero offre il meglio con i modelli frontier. Con i modelli più piccoli, la policy predefinita `auto` mantiene il subagent nativo del tuo host.
+> Subzero offre il meglio con i modelli frontier. Con i modelli più piccoli, la policy predefinita `auto` mantiene il subagent nativo del tuo host.
 
 ---
 
@@ -78,7 +78,7 @@ curl -fsSL https://raw.githubusercontent.com/qybaihe/subzero/main/scripts/instal
 curl -fsSL https://raw.githubusercontent.com/qybaihe/subzero/main/scripts/install.sh | bash -s -- codex
 ```
 
-**Avvio:** esegui `codex`, apri `/hooks` una volta e approva l'hook `SessionStart` di Sub Zero. Poi chiedi a Codex di delegare un'attività con `mcp__subzero__delegate`. La directory del progetto viene rilevata automaticamente.
+**Avvio:** esegui `codex`, apri `/hooks` una volta e approva l'hook `SessionStart` di Subzero. Poi chiedi a Codex di delegare un'attività con `mcp__subzero__delegate`. La directory del progetto viene rilevata automaticamente.
 
 ### Poi chiedi al tuo agente
 
@@ -92,7 +92,7 @@ Delega la correzione dei test che falliscono a un subagent. Forniscigli il coman
 
 ```mermaid
 flowchart LR
-  A["Tu + Agente principale\n(strumenti e approvazioni completi)"] -->|"brief chiaro dell'attività"| B["Subagent Sub Zero\n(prompt di ~200 parole + bash)"]
+  A["Tu + Agente principale\n(strumenti e approvazioni completi)"] -->|"brief chiaro dell'attività"| B["Subagent Subzero\n(prompt di ~200 parole + bash)"]
   B -->|"esegue il comando"| C["Shell / sandbox dell'host"]
   C -->|"output"| B
   B <-->|"riduce la cronologia"| D["transcript.json"]
@@ -115,7 +115,7 @@ flowchart LR
 
 36 esecuzioni reali di subagent su `kth/kimi-k3.1-pro` (`reasoningEffort: high`) all'interno di DeepSeek Harness `0.2.2-rc.5`: 6 attività di codice/ricerca × 3 round alternati × 2 gruppi. Entrambi i gruppi hanno ricevuto prompt delle attività identici byte per byte. Dati grezzi e script sono disponibili in [`bench/`](../../bench/README.md).
 
-| Metrica (18 esecuzioni per gruppo) | `spawn` nativo | Sub Zero | Variazione |
+| Metrica (18 esecuzioni per gruppo) | `spawn` nativo | Subzero | Variazione |
 | :--- | ---: | ---: | ---: |
 | **Tasso di superamento del verificatore** | 15/18 (83.3%) | **17/18 (94.4%)** | +2 esecuzioni superate |
 | **Token medi in input** (incl. cache) | 122,563 | **21,144** | **-83%** (mediana -85%) |
@@ -124,7 +124,7 @@ flowchart LR
 | **Tempo medio di esecuzione** | 175.7s | **86.6s** | **-51%** |
 | **Chiamate medie al modello per attività** | 9.3 | **3.6** | **-61%** |
 
-| Attività | Pass nativo | Pass Sub Zero | Token input nativo | Token input Sub Zero | Costo nativo | Costo Sub Zero |
+| Attività | Pass nativo | Pass Subzero | Token input nativo | Token input Subzero | Costo nativo | Costo Subzero |
 | :--- | :---: | :---: | ---: | ---: | ---: | ---: |
 | `expr-parser` | 3/3 | 3/3 | 98,717 | **19,958** | $0.0705 | **$0.0370** |
 | `csv-normalizer` | 3/3 | 3/3 | 104,732 | **12,116** | $0.0845 | **$0.0365** |
@@ -140,17 +140,17 @@ A ogni turno si pagano il prompt di sistema e gli schemi degli strumenti prima d
 | Origine | Strumenti inviati a ogni turno | Prompt statico + schemi | Token approssimativi |
 | :--- | :---: | :---: | ---: |
 | Subagent DSH nativo | 34 | Prefisso harness verificato ([fonte](https://arxiv.org/abs/2612.02442)) | ~6,500 |
-| **Sub Zero** | **1** (`bash`) | Prompt di 208 parole (1,268 caratteri) + schema di 752 caratteri = **2,020 caratteri** | **~505** |
+| **Subzero** | **1** (`bash`) | Prompt di 208 parole (1,268 caratteri) + schema di 752 caratteri = **2,020 caratteri** | **~505** |
 
-**Limiti.** Il benchmark 1 copre 6 attività autonome su 1 modello e 1 host (intervallo dei token in input: nativo da 24.7k a 263.5k, Sub Zero da 1.4k a 96.7k). I 4 fallimenti di `ledger-report` si sono verificati quando il riepilogo in chat di un subagent menzionava un comportamento di ripartizione proporzionale omesso nel relativo file `REPORT.md`; i verificatori sono stati congelati prima dell'esecuzione. Il benchmark 2 è una stima basata sul conteggio dei caratteri a ~4 caratteri/token, non una misurazione tramite tokenizer.
+**Limiti.** Il benchmark 1 copre 6 attività autonome su 1 modello e 1 host (intervallo dei token in input: nativo da 24.7k a 263.5k, Subzero da 1.4k a 96.7k). I 4 fallimenti di `ledger-report` si sono verificati quando il riepilogo in chat di un subagent menzionava un comportamento di ripartizione proporzionale omesso nel relativo file `REPORT.md`; i verificatori sono stati congelati prima dell'esecuzione. Il benchmark 2 è una stima basata sul conteggio dei caratteri a ~4 caratteri/token, non una misurazione tramite tokenizer.
 
 ---
 
 ## ❓ Domande frequenti (FAQ)
 
 <details>
-<summary><strong>Sub Zero modifica il mio agente principale?</strong></summary>
-No. Il tuo agente principale conserva gli strumenti, i prompt e il flusso di approvazione esistenti. Sub Zero gestisce solo le attività delegate a un subagent.
+<summary><strong>Subzero modifica il mio agente principale?</strong></summary>
+No. Il tuo agente principale conserva gli strumenti, i prompt e il flusso di approvazione esistenti. Subzero gestisce solo le attività delegate a un subagent.
 </details>
 
 <details>
@@ -160,7 +160,7 @@ I modelli più piccoli spesso necessitano di guardrail strutturati. La policy pr
 
 <details>
 <summary><strong>Dove vengono salvate le trascrizioni?</strong></summary>
-Ogni subagent scrive nella propria directory isolata all'interno della directory di stato dell'host o della directory temporanea di sistema. Sub Zero non scrive mai file di sessione nel tuo repository e non invia alcuna telemetria.
+Ogni subagent scrive nella propria directory isolata all'interno della directory di stato dell'host o della directory temporanea di sistema. Subzero non scrive mai file di sessione nel tuo repository e non invia alcuna telemetria.
 </details>
 
 <details>

@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="../assets/logo.svg" alt="Sub Zero logo" width="96" />
+<img src="../assets/logo.svg" alt="Subzero logo" width="96" />
 
-# Sub Zero
+# Subzero
 
 **Con người trong vòng lặp chính. Subagent trên một shell duy nhất.**
 Subagent vòng lặp tối giản cho DeepSeek Harness, Pi, Kimi Code và OpenAI Codex, tất cả chạy trên một lõi TypeScript dùng chung.
@@ -20,10 +20,10 @@ Subagent vòng lặp tối giản cho DeepSeek Harness, Pi, Kimi Code và OpenAI
 [English](../../README.md) · [简体中文](README_zh.md) · [繁體中文](README_zh-TW.md) · [日本語](README_ja.md) · [한국어](README_ko.md) · [Türkçe](README_tr.md) · [Русский](README_ru.md) · **Tiếng Việt** · [ไทย](README_th.md) · [Deutsch](README_de.md) · [Español](README_es.md) · [Français](README_fr.md) · [Українська](README_uk.md) · [Polski](README_pl.md) · [Português (Brasil)](README_pt-BR.md) · [العربية](README_ar.md) · [فارسی](README_fa.md) · [Bahasa Indonesia](README_id.md) · [Italiano](README_it.md) · [Ελληνικά](README_el.md) · [മലയാളം](README_ml.md) · [Roman Urdu](README_ur-Latn.md) · [Română](README_ro.md)
 
 <p align="center">
-  <img src="../assets/subzero-banner.svg" alt="Sub Zero banner" width="100%" />
+  <img src="../assets/subzero-banner.svg" alt="Subzero banner" width="100%" />
 </p>
 
-**Sub Zero** trao cho các subagent của coding agent một shell duy nhất, quyền tự quản lý bộ nhớ và một bộ đo mức sử dụng trực tiếp. Agent chính của bạn vẫn giữ nguyên các công cụ, câu hỏi và luồng phê duyệt quen thuộc. Các subagent được ủy quyền sẽ chạy tự động không cần giám sát trên một lõi TypeScript dùng chung (`@subzero/core`).
+**Subzero** trao cho các subagent của coding agent một shell duy nhất, quyền tự quản lý bộ nhớ và một bộ đo mức sử dụng trực tiếp. Agent chính của bạn vẫn giữ nguyên các công cụ, câu hỏi và luồng phê duyệt quen thuộc. Các subagent được ủy quyền sẽ chạy tự động không cần giám sát trên một lõi TypeScript dùng chung (`@subzero/core`).
 
 - **Agent chính vẫn tương tác.** Cuộc trò chuyện thông thường của bạn không hề thay đổi.
 - **Subagent chỉ có một công cụ.** `bash(command, timeout_s, description)` với thởi gian chờ do chính mô hình lựa chọn.
@@ -32,7 +32,7 @@ Subagent vòng lặp tối giản cho DeepSeek Harness, Pi, Kimi Code và OpenAI
 - **Sandbox của host luôn được bật.** Subagent kế thừa `ctx.shell` của DSH và Seatbelt/Landlock của Codex.
 
 > [!NOTE]
-> Sub Zero hoạt động hiệu quả nhất với các mô hình tiên phong. Với các mô hình nhỏ hơn, chính sách `auto` mặc định sẽ giữ nguyên subagent gốc của host.
+> Subzero hoạt động hiệu quả nhất với các mô hình tiên phong. Với các mô hình nhỏ hơn, chính sách `auto` mặc định sẽ giữ nguyên subagent gốc của host.
 
 ---
 
@@ -78,7 +78,7 @@ curl -fsSL https://raw.githubusercontent.com/qybaihe/subzero/main/scripts/instal
 curl -fsSL https://raw.githubusercontent.com/qybaihe/subzero/main/scripts/install.sh | bash -s -- codex
 ```
 
-**Bắt đầu:** chạy `codex`, mở `/hooks` một lần và phê duyệt hook `SessionStart` của Sub Zero. Sau đó, yêu cầu Codex ủy quyền một tác vụ bằng `mcp__subzero__delegate`. Thư mục dự án của bạn sẽ được tự động nhận diện.
+**Bắt đầu:** chạy `codex`, mở `/hooks` một lần và phê duyệt hook `SessionStart` của Subzero. Sau đó, yêu cầu Codex ủy quyền một tác vụ bằng `mcp__subzero__delegate`. Thư mục dự án của bạn sẽ được tự động nhận diện.
 
 ### Sau đó, hãy yêu cầu agent của bạn
 
@@ -92,7 +92,7 @@ curl -fsSL https://raw.githubusercontent.com/qybaihe/subzero/main/scripts/instal
 
 ```mermaid
 flowchart LR
-  A["Bạn + Agent chính\n(đầy đủ công cụ và phê duyệt)"] -->|"mô tả tác vụ rõ ràng"| B["Subagent Sub Zero\n(prompt ~200 từ + bash)"]
+  A["Bạn + Agent chính\n(đầy đủ công cụ và phê duyệt)"] -->|"mô tả tác vụ rõ ràng"| B["Subagent Subzero\n(prompt ~200 từ + bash)"]
   B -->|"chạy lệnh"| C["Shell / sandbox của host"]
   C -->|"kết quả"| B
   B <-->|"rút gọn lịch sử"| D["transcript.json"]
@@ -115,7 +115,7 @@ flowchart LR
 
 36 lượt chạy subagent thực tế trên `kth/kimi-k3.1-pro` (`reasoningEffort: high`) bên trong DeepSeek Harness `0.2.2-rc.5`: 6 tác vụ lập trình/nghiên cứu × 3 vòng xen kẽ × 2 nhánh. Cả hai nhánh nhận được prompt tác vụ giống hệt nhau từng byte. Dữ liệu thô và script nằm trong [`bench/`](../../bench/README.md).
 
-| Chỉ số (18 lượt chạy mỗi nhánh) | `spawn` gốc | Sub Zero | Thay đổi |
+| Chỉ số (18 lượt chạy mỗi nhánh) | `spawn` gốc | Subzero | Thay đổi |
 | :--- | ---: | ---: | ---: |
 | **Tỷ lệ vượt qua bộ kiểm tra** | 15/18 (83.3%) | **17/18 (94.4%)** | +2 lượt đạt |
 | **Token đầu vào trung bình** (gồm cache) | 122,563 | **21,144** | **-83%** (trung vị -85%) |
@@ -124,7 +124,7 @@ flowchart LR
 | **Thởi gian thực tế trung bình** | 175.7s | **86.6s** | **-51%** |
 | **Số lần gọi mô hình trung bình mỗi tác vụ** | 9.3 | **3.6** | **-61%** |
 
-| Tác vụ | Đạt (gốc) | Đạt (Sub Zero) | Token vào (gốc) | Token vào (Sub Zero) | Chi phí (gốc) | Chi phí (Sub Zero) |
+| Tác vụ | Đạt (gốc) | Đạt (Subzero) | Token vào (gốc) | Token vào (Subzero) | Chi phí (gốc) | Chi phí (Subzero) |
 | :--- | :---: | :---: | ---: | ---: | ---: | ---: |
 | `expr-parser` | 3/3 | 3/3 | 98,717 | **19,958** | $0.0705 | **$0.0370** |
 | `csv-normalizer` | 3/3 | 3/3 | 104,732 | **12,116** | $0.0845 | **$0.0365** |
@@ -140,17 +140,17 @@ Mỗi lượt đều phải trả chi phí cho system prompt và schema công c�
 | Nguồn | Số công cụ gửi mỗi lượt | Prompt tĩnh + schema | Token ước tính |
 | :--- | :---: | :---: | ---: |
 | Subagent DSH gốc | 34 | Tiền tố harness đã kiểm toán ([nguồn](https://arxiv.org/abs/2612.02442)) | ~6,500 |
-| **Sub Zero** | **1** (`bash`) | Prompt 208 từ (1,268 ký tự) + schema 752 ký tự = **2,020 ký tự** | **~505** |
+| **Subzero** | **1** (`bash`) | Prompt 208 từ (1,268 ký tự) + schema 752 ký tự = **2,020 ký tự** | **~505** |
 
-**Giới hạn.** Bài đo 1 bao gồm 6 tác vụ độc lập trên 1 mô hình và 1 host (khoảng token đầu vào: gốc từ 24.7k đến 263.5k, Sub Zero từ 1.4k đến 96.7k). Cả 4 lần thất bại của `ledger-report` đều xảy ra khi phần tóm tắt trong chat của subagent đề cập đến cách tính giá theo tỷ lệ (proration) nhưng tệp `REPORT.md` lại bỏ sót; các bộ kiểm tra đã được đóng băng trước khi chạy. Bài đo 2 là ước tính dựa trên số ký tự với tỷ lệ ~4 ký tự/token, không phải phép đo bằng tokenizer.
+**Giới hạn.** Bài đo 1 bao gồm 6 tác vụ độc lập trên 1 mô hình và 1 host (khoảng token đầu vào: gốc từ 24.7k đến 263.5k, Subzero từ 1.4k đến 96.7k). Cả 4 lần thất bại của `ledger-report` đều xảy ra khi phần tóm tắt trong chat của subagent đề cập đến cách tính giá theo tỷ lệ (proration) nhưng tệp `REPORT.md` lại bỏ sót; các bộ kiểm tra đã được đóng băng trước khi chạy. Bài đo 2 là ước tính dựa trên số ký tự với tỷ lệ ~4 ký tự/token, không phải phép đo bằng tokenizer.
 
 ---
 
 ## ❓ Câu hỏi thường gặp
 
 <details>
-<summary><strong>Sub Zero có thay đổi agent chính của tôi không?</strong></summary>
-Không. Agent chính của bạn vẫn giữ nguyên các công cụ, prompt và luồng phê duyệt hiện có. Sub Zero chỉ xử lý các tác vụ được ủy quyền cho subagent.
+<summary><strong>Subzero có thay đổi agent chính của tôi không?</strong></summary>
+Không. Agent chính của bạn vẫn giữ nguyên các công cụ, prompt và luồng phê duyệt hiện có. Subzero chỉ xử lý các tác vụ được ủy quyền cho subagent.
 </details>
 
 <details>
@@ -160,7 +160,7 @@ Các mô hình nhỏ hơn thường cần khung ràng buộc có cấu trúc. Ch
 
 <details>
 <summary><strong>Bản ghi hội thoại (transcript) được lưu ở đâu?</strong></summary>
-Mỗi subagent ghi dữ liệu vào thư mục riêng biệt của mình nằm trong thư mục trạng thái của host hoặc thư mục tạm của hệ thống. Sub Zero không bao giờ ghi tệp phiên vào kho mã nguồn của bạn và không gửi bất kỳ dữ liệu đo từ xa (telemetry) nào.
+Mỗi subagent ghi dữ liệu vào thư mục riêng biệt của mình nằm trong thư mục trạng thái của host hoặc thư mục tạm của hệ thống. Subzero không bao giờ ghi tệp phiên vào kho mã nguồn của bạn và không gửi bất kỳ dữ liệu đo từ xa (telemetry) nào.
 </details>
 
 <details>

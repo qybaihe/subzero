@@ -1,12 +1,12 @@
 <p align="center">
-  <img src="docs/assets/logo.svg" alt="Sub Zero logo" width="96" />
+  <img src="docs/assets/logo.svg" alt="Subzero logo" width="96" />
 </p>
 
-<h1 align="center">Sub Zero</h1>
+<h1 align="center">Subzero</h1>
 
 <p align="center">
-  <strong>Human in the main loop. Subagents on a single shell.</strong><br />
-  Minimal-loop subagents for DeepSeek Harness, Pi, Kimi Code, and OpenAI Codex, all on one shared TypeScript core.
+  <strong>Calm above the surface. Zero-bloat subagents below.</strong><br />
+  Minimal single-shell subagents for DeepSeek Harness, Pi, Kimi Code, and OpenAI Codex, powered by one shared TypeScript core.
 </p>
 
 <p align="center">
@@ -29,10 +29,10 @@
 </details>
 
 <p align="center">
-  <img src="docs/assets/subzero-banner.svg" alt="Sub Zero banner" width="100%" />
+  <img src="docs/assets/subzero-banner.svg" alt="Subzero banner" width="100%" />
 </p>
 
-**Sub Zero** gives your coding agent's subagents a single shell, control over their own memory, and a live usage meter. Your main agent keeps its normal tools, questions, and approvals. Delegated subagents run unattended on one shared TypeScript core (`@subzero/core`).
+**Subzero** splits your coding agent at the waterline. Above the surface, your main agent keeps its full tools, questions, and approvals. Below the surface, delegated subagents run unattended on a single sandboxed shell, prune their own `transcript.json`, and report a live `[harness]` usage meter every turn, all on one shared TypeScript core (`@subzero/core`).
 
 - **Main agent stays interactive.** Nothing changes in your normal conversation.
 - **Subagents get one tool.** `bash(command, timeout_s, description)` with model-chosen timeouts.
@@ -41,7 +41,7 @@
 - **Host sandbox stays on.** DSH `ctx.shell` and Codex Seatbelt/Landlock are inherited.
 
 > [!NOTE]
-> Sub Zero works best with frontier models. On smaller models, the default `auto` policy keeps your host's native subagent.
+> Subzero works best with frontier models. On smaller models, the default `auto` policy keeps your host's native subagent.
 
 ---
 
@@ -87,7 +87,7 @@ curl -fsSL https://raw.githubusercontent.com/qybaihe/subzero/main/scripts/instal
 curl -fsSL https://raw.githubusercontent.com/qybaihe/subzero/main/scripts/install.sh | bash -s -- codex
 ```
 
-**Start:** run `codex`, open `/hooks` once, and approve Sub Zero's `SessionStart` hook. Then ask Codex to delegate a task with `mcp__subzero__delegate`. Your project directory is detected automatically.
+**Start:** run `codex`, open `/hooks` once, and approve Subzero's `SessionStart` hook. Then ask Codex to delegate a task with `mcp__subzero__delegate`. Your project directory is detected automatically.
 
 ### Then ask your agent
 
@@ -101,7 +101,7 @@ Delegate fixing the failing tests to a subagent. Give it the test command and as
 
 ```mermaid
 flowchart LR
-  A["You + Main agent\n(full tools & approvals)"] -->|"clear task brief"| B["Sub Zero subagent\n(~200-word prompt + bash)"]
+  A["You + Main agent\n(full tools & approvals)"] -->|"clear task brief"| B["Subzero subagent\n(~200-word prompt + bash)"]
   B -->|"run command"| C["Host shell / sandbox"]
   C -->|"output"| B
   B <-->|"prune history"| D["transcript.json"]
@@ -124,7 +124,7 @@ flowchart LR
 
 36 real subagent runs on `kth/kimi-k3.1-pro` (`reasoningEffort: high`) inside DeepSeek Harness `0.2.2-rc.5`: 6 coding/research tasks × 3 alternating rounds × 2 arms. Both arms received byte-identical task prompts. Raw data and scripts live in [`bench/`](bench/README.md).
 
-| Metric (18 runs per arm) | Native `spawn` | Sub Zero | Change |
+| Metric (18 runs per arm) | Native `spawn` | Subzero | Change |
 | :--- | ---: | ---: | ---: |
 | **Verifier pass rate** | 15/18 (83.3%) | **17/18 (94.4%)** | +2 passed runs |
 | **Mean input tokens** (incl. cache) | 122,563 | **21,144** | **-83%** (median -85%) |
@@ -133,7 +133,7 @@ flowchart LR
 | **Mean wall time** | 175.7s | **86.6s** | **-51%** |
 | **Mean model calls per task** | 9.3 | **3.6** | **-61%** |
 
-| Task | Native pass | Sub Zero pass | Native in-tok | Sub Zero in-tok | Native cost | Sub Zero cost |
+| Task | Native pass | Subzero pass | Native in-tok | Subzero in-tok | Native cost | Subzero cost |
 | :--- | :---: | :---: | ---: | ---: | ---: | ---: |
 | `expr-parser` | 3/3 | 3/3 | 98,717 | **19,958** | $0.0705 | **$0.0370** |
 | `csv-normalizer` | 3/3 | 3/3 | 104,732 | **12,116** | $0.0845 | **$0.0365** |
@@ -149,17 +149,17 @@ Every turn pays for the system prompt and tool schemas before any task text. Thi
 | Source | Tools sent each turn | Static prompt + schemas | Approx. tokens |
 | :--- | :---: | :---: | ---: |
 | Native DSH subagent | 34 | Audited harness prefix ([source](https://arxiv.org/abs/2612.02442)) | ~6,500 |
-| **Sub Zero** | **1** (`bash`) | 208-word prompt (1,268 chars) + 752-char schema = **2,020 chars** | **~505** |
+| **Subzero** | **1** (`bash`) | 208-word prompt (1,268 chars) + 752-char schema = **2,020 chars** | **~505** |
 
-**Limits.** Benchmark 1 covers 6 self-contained tasks on 1 model and 1 host (input-token range: native 24.7k to 263.5k, Sub Zero 1.4k to 96.7k). The 4 `ledger-report` failures occurred when a subagent's chat summary mentioned proration behavior that its `REPORT.md` file omitted; verifiers were frozen before the run. Benchmark 2 is a character-count estimate at ~4 chars/token, not a tokenizer measurement.
+**Limits.** Benchmark 1 covers 6 self-contained tasks on 1 model and 1 host (input-token range: native 24.7k to 263.5k, Subzero 1.4k to 96.7k). The 4 `ledger-report` failures occurred when a subagent's chat summary mentioned proration behavior that its `REPORT.md` file omitted; verifiers were frozen before the run. Benchmark 2 is a character-count estimate at ~4 chars/token, not a tokenizer measurement.
 
 ---
 
 ## ❓ FAQ
 
 <details>
-<summary><strong>Does Sub Zero change my main agent?</strong></summary>
-No. Your main agent keeps its existing tools, prompts, and approval flow. Sub Zero only handles tasks delegated to a subagent.
+<summary><strong>Does Subzero change my main agent?</strong></summary>
+No. Your main agent keeps its existing tools, prompts, and approval flow. Subzero only handles tasks delegated to a subagent.
 </details>
 
 <details>
@@ -169,7 +169,7 @@ Smaller models often need structured guardrails. The default `auto` policy route
 
 <details>
 <summary><strong>Where are transcripts stored?</strong></summary>
-Each subagent writes to its own isolated directory under the host state or system temp directory. Sub Zero never writes session files into your repository, and sends no telemetry.
+Each subagent writes to its own isolated directory under the host state or system temp directory. Subzero never writes session files into your repository, and sends no telemetry.
 </details>
 
 <details>

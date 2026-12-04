@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="../assets/logo.svg" alt="Sub Zero logo" width="96" />
+<img src="../assets/logo.svg" alt="Subzero logo" width="96" />
 
-# Sub Zero
+# Subzero
 
 **İnsan ana döngüde kalır, alt ajanlar tek bir kabukta çalışır.**
 DeepSeek Harness, Pi, Kimi Code ve OpenAI Codex için minimal döngülü alt ajanlar; hepsi tek bir paylaşılan TypeScript çekirdeği üzerinde çalışır.
@@ -20,10 +20,10 @@ DeepSeek Harness, Pi, Kimi Code ve OpenAI Codex için minimal döngülü alt aja
 [English](../../README.md) · [简体中文](README_zh.md) · [繁體中文](README_zh-TW.md) · [日本語](README_ja.md) · [한국어](README_ko.md) · **Türkçe** · [Русский](README_ru.md) · [Tiếng Việt](README_vi.md) · [ไทย](README_th.md) · [Deutsch](README_de.md) · [Español](README_es.md) · [Français](README_fr.md) · [Українська](README_uk.md) · [Polski](README_pl.md) · [Português (Brasil)](README_pt-BR.md) · [العربية](README_ar.md) · [فارسی](README_fa.md) · [Bahasa Indonesia](README_id.md) · [Italiano](README_it.md) · [Ελληνικά](README_el.md) · [മലയാളം](README_ml.md) · [Roman Urdu](README_ur-Latn.md) · [Română](README_ro.md)
 
 <p align="center">
-  <img src="../assets/subzero-banner.svg" alt="Sub Zero banner" width="100%" />
+  <img src="../assets/subzero-banner.svg" alt="Subzero banner" width="100%" />
 </p>
 
-**Sub Zero**, kodlama ajanınızın alt ajanlarına tek bir kabuk (shell), kendi belleklerini yönetme yetkisi ve canlı bir kullanım göstergesi sağlar. Ana ajanınız normal araçlarını, sorularını ve onaylarını korur. Görev devredilen alt ajanlar, paylaşılan tek bir TypeScript çekirdeği (`@subzero/core`) üzerinde insan müdahalesi olmadan çalışır.
+**Subzero**, kodlama ajanınızın alt ajanlarına tek bir kabuk (shell), kendi belleklerini yönetme yetkisi ve canlı bir kullanım göstergesi sağlar. Ana ajanınız normal araçlarını, sorularını ve onaylarını korur. Görev devredilen alt ajanlar, paylaşılan tek bir TypeScript çekirdeği (`@subzero/core`) üzerinde insan müdahalesi olmadan çalışır.
 
 - **Ana ajan etkileşimli kalır.** Normal sohbetinizde hiçbir şey değişmez.
 - **Alt ajanlar tek bir araç alır.** Zaman aşımlarını modelin seçtiği `bash(command, timeout_s, description)`.
@@ -32,7 +32,7 @@ DeepSeek Harness, Pi, Kimi Code ve OpenAI Codex için minimal döngülü alt aja
 - **Ana ortamın sanal alanı (sandbox) açık kalır.** DSH `ctx.shell` ve Codex Seatbelt/Landlock miras alınır.
 
 > [!NOTE]
-> Sub Zero en iyi sonucu öncü (frontier) modellerle verir. Daha küçük modellerde, varsayılan `auto` politikası ana ortamınızın yerleşik alt ajanını kullanmaya devam eder.
+> Subzero en iyi sonucu öncü (frontier) modellerle verir. Daha küçük modellerde, varsayılan `auto` politikası ana ortamınızın yerleşik alt ajanını kullanmaya devam eder.
 
 ---
 
@@ -78,7 +78,7 @@ curl -fsSL https://raw.githubusercontent.com/qybaihe/subzero/main/scripts/instal
 curl -fsSL https://raw.githubusercontent.com/qybaihe/subzero/main/scripts/install.sh | bash -s -- codex
 ```
 
-**Başlatma:** `codex` çalıştırın, `/hooks` menüsünü bir kez açın ve Sub Zero'nun `SessionStart` kancasını (hook) onaylayın. Ardından Codex'ten `mcp__subzero__delegate` ile bir görev devretmesini isteyin. Proje dizininiz otomatik olarak algılanır.
+**Başlatma:** `codex` çalıştırın, `/hooks` menüsünü bir kez açın ve Subzero'nun `SessionStart` kancasını (hook) onaylayın. Ardından Codex'ten `mcp__subzero__delegate` ile bir görev devretmesini isteyin. Proje dizininiz otomatik olarak algılanır.
 
 ### Ardından ajanınıza sorun
 
@@ -92,7 +92,7 @@ Başarısız olan testleri düzeltme görevini bir alt ajana devret. Test komutu
 
 ```mermaid
 flowchart LR
-  A["Siz + Ana ajan\n(tüm araçlar ve onaylar)"] -->|"net görev tanımı"| B["Sub Zero alt ajanı\n(~200 kelimelik istem + bash)"]
+  A["Siz + Ana ajan\n(tüm araçlar ve onaylar)"] -->|"net görev tanımı"| B["Subzero alt ajanı\n(~200 kelimelik istem + bash)"]
   B -->|"komut çalıştır"| C["Ana ortam kabuğu / sanal alan"]
   C -->|"çıktı"| B
   B <-->|"geçmişi buda"| D["transcript.json"]
@@ -115,7 +115,7 @@ flowchart LR
 
 DeepSeek Harness `0.2.2-rc.5` içinde `kth/kimi-k3.1-pro` (`reasoningEffort: high`) üzerinde 36 gerçek alt ajan çalıştırması: 6 kodlama/araştırma görevi × 3 dönüşümlü tur × 2 grup. Her iki gruba da bayt düzeyinde birebir aynı görev istemleri verildi. Ham veriler ve betikler [`bench/`](../../bench/README.md) dizinindedir.
 
-| Metrik (grup başına 18 çalıştırma) | Yerleşik `spawn` | Sub Zero | Değişim |
+| Metrik (grup başına 18 çalıştırma) | Yerleşik `spawn` | Subzero | Değişim |
 | :--- | ---: | ---: | ---: |
 | **Doğrulayıcı başarı oranı** | 15/18 (83.3%) | **17/18 (94.4%)** | +2 başarılı çalıştırma |
 | **Ortalama girdi token sayısı** (önbellek dahil) | 122,563 | **21,144** | **-83%** (medyan -85%) |
@@ -124,7 +124,7 @@ DeepSeek Harness `0.2.2-rc.5` içinde `kth/kimi-k3.1-pro` (`reasoningEffort: hig
 | **Ortalama gerçek süre** | 175.7s | **86.6s** | **-51%** |
 | **Görev başına ortalama model çağrısı** | 9.3 | **3.6** | **-61%** |
 
-| Görev | Yerleşik başarı | Sub Zero başarı | Yerleşik girdi token | Sub Zero girdi token | Yerleşik maliyet | Sub Zero maliyet |
+| Görev | Yerleşik başarı | Subzero başarı | Yerleşik girdi token | Subzero girdi token | Yerleşik maliyet | Subzero maliyet |
 | :--- | :---: | :---: | ---: | ---: | ---: | ---: |
 | `expr-parser` | 3/3 | 3/3 | 98,717 | **19,958** | $0.0705 | **$0.0370** |
 | `csv-normalizer` | 3/3 | 3/3 | 104,732 | **12,116** | $0.0845 | **$0.0365** |
@@ -140,17 +140,17 @@ Her tur, herhangi bir görev metninden önce sistem istemi ve araç şemaların�
 | Kaynak | Her turda gönderilen araç | Statik istem + şemalar | Yaklaşık token |
 | :--- | :---: | :---: | ---: |
 | Yerleşik DSH alt ajanı | 34 | Denetlenmiş Harness ön eki ([kaynak](https://arxiv.org/abs/2612.02442)) | ~6,500 |
-| **Sub Zero** | **1** (`bash`) | 208 kelimelik istem (1,268 karakter) + 752 karakterlik şema = **2,020 karakter** | **~505** |
+| **Subzero** | **1** (`bash`) | 208 kelimelik istem (1,268 karakter) + 752 karakterlik şema = **2,020 karakter** | **~505** |
 
-**Sınırlar.** Kıyaslama 1, 1 model ve 1 ana ortam üzerinde bağımsız 6 görevi kapsar (girdi token aralığı: yerleşik 24.7k ile 263.5k arası, Sub Zero 1.4k ile 96.7k arası). `ledger-report` görevindeki 4 başarısızlık, bir alt ajanın sohbet özetinde `REPORT.md` dosyasında atladığı oransal hesaplama davranışından bahsetmesiyle gerçekleşti; doğrulayıcılar çalıştırmadan önce dondurulmuştu. Kıyaslama 2, token başına ~4 karakter varsayımına dayanan bir karakter sayısı tahminidir, tokenizer ölçümü değildir.
+**Sınırlar.** Kıyaslama 1, 1 model ve 1 ana ortam üzerinde bağımsız 6 görevi kapsar (girdi token aralığı: yerleşik 24.7k ile 263.5k arası, Subzero 1.4k ile 96.7k arası). `ledger-report` görevindeki 4 başarısızlık, bir alt ajanın sohbet özetinde `REPORT.md` dosyasında atladığı oransal hesaplama davranışından bahsetmesiyle gerçekleşti; doğrulayıcılar çalıştırmadan önce dondurulmuştu. Kıyaslama 2, token başına ~4 karakter varsayımına dayanan bir karakter sayısı tahminidir, tokenizer ölçümü değildir.
 
 ---
 
 ## ❓ Sıkça Sorulan Sorular
 
 <details>
-<summary><strong>Sub Zero ana ajanımı değiştirir mi?</strong></summary>
-Hayır. Ana ajanınız mevcut araçlarını, istemlerini ve onay akışını korur. Sub Zero yalnızca bir alt ajana devredilen görevleri üstlenir.
+<summary><strong>Subzero ana ajanımı değiştirir mi?</strong></summary>
+Hayır. Ana ajanınız mevcut araçlarını, istemlerini ve onay akışını korur. Subzero yalnızca bir alt ajana devredilen görevleri üstlenir.
 </details>
 
 <details>
@@ -160,7 +160,7 @@ Küçük modeller genellikle yapılandırılmış korkuluklara ihtiyaç duyar. V
 
 <details>
 <summary><strong>Konuşma kayıtları nerede saklanır?</strong></summary>
-Her alt ajan, ana ortam durum dizini veya sistem geçici dizini altındaki kendi yalıtılmış dizinine yazar. Sub Zero asla deponuza oturum dosyaları yazmaz ve hiçbir telemetri göndermez.
+Her alt ajan, ana ortam durum dizini veya sistem geçici dizini altındaki kendi yalıtılmış dizinine yazar. Subzero asla deponuza oturum dosyaları yazmaz ve hiçbir telemetri göndermez.
 </details>
 
 <details>

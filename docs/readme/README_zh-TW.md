@@ -1,11 +1,11 @@
 <div align="center">
 
-<img src="../assets/logo.svg" alt="Sub Zero logo" width="96" />
+<img src="../assets/logo.svg" alt="Subzero logo" width="96" />
 
-# Sub Zero
+# Subzero
 
-**人類留在主迴圈中，子代理跑在同一個 Shell 上。**
-為 DeepSeek Harness、Pi、Kimi Code 和 OpenAI Codex 提供極簡迴圈的子代理，全部運行在同一個共用的 TypeScript 核心之上。
+**水面之上從容對話，水面之下零負擔執行。**
+面向 DeepSeek Harness、Pi、Kimi Code 與 OpenAI Codex 的極簡單 Shell 子代理，基於同一套 TypeScript 核心。
 
 **94.4% 通過率 · 輸入 Token 減少 83% · 成本降低 58%**
 <sub>基於 Kimi K3.1 Pro、36 次真實子代理執行實測。<a href="#-基準測試">查看基準測試 ↓</a></sub>
@@ -20,10 +20,10 @@
 [English](../../README.md) · [简体中文](README_zh.md) · **繁體中文** · [日本語](README_ja.md) · [한국어](README_ko.md) · [Türkçe](README_tr.md) · [Русский](README_ru.md) · [Tiếng Việt](README_vi.md) · [ไทย](README_th.md) · [Deutsch](README_de.md) · [Español](README_es.md) · [Français](README_fr.md) · [Українська](README_uk.md) · [Polski](README_pl.md) · [Português (Brasil)](README_pt-BR.md) · [العربية](README_ar.md) · [فارسی](README_fa.md) · [Bahasa Indonesia](README_id.md) · [Italiano](README_it.md) · [Ελληνικά](README_el.md) · [മലയാളം](README_ml.md) · [Roman Urdu](README_ur-Latn.md) · [Română](README_ro.md)
 
 <p align="center">
-  <img src="../assets/subzero-banner.svg" alt="Sub Zero banner" width="100%" />
+  <img src="../assets/subzero-banner.svg" alt="Subzero banner" width="100%" />
 </p>
 
-**Sub Zero** 為你的編碼代理的子代理提供單一 Shell、自主記憶管理以及即時用量計量表。主代理保留原有的工具、提問與審批流程。被委派的子代理在同一個共用的 TypeScript 核心（`@subzero/core`）上無人值守執行。
+**Subzero** 在水面處將編碼代理一分為二。水面之上，主代理保留原有的全部工具、提問與審批；水面之下，被委派的子代理僅憑一個受沙箱約束的 Shell 無人值守執行，自主修剪 `transcript.json` 上下文，並在每輪回報 `[harness]` 即時用量，全部驅動自同一套 TypeScript 核心（`@subzero/core`）。
 
 - **主代理保持互動。** 你的日常對話方式不會發生任何改變。
 - **子代理只有一個工具。** `bash(command, timeout_s, description)`，逾時時間由模型自行決定。
@@ -32,7 +32,7 @@
 - **保留宿主沙箱。** 自動繼承 DSH `ctx.shell` 與 Codex Seatbelt/Landlock。
 
 > [!NOTE]
-> Sub Zero 搭配前沿模型時效果最佳。對於較小的模型，預設的 `auto` 策略會保留宿主原生的子代理。
+> Subzero 搭配前沿模型時效果最佳。對於較小的模型，預設的 `auto` 策略會保留宿主原生的子代理。
 
 ---
 
@@ -78,7 +78,7 @@ curl -fsSL https://raw.githubusercontent.com/qybaihe/subzero/main/scripts/instal
 curl -fsSL https://raw.githubusercontent.com/qybaihe/subzero/main/scripts/install.sh | bash -s -- codex
 ```
 
-**啟動：** 執行 `codex`，開啟一次 `/hooks`，核准 Sub Zero 的 `SessionStart` 鉤子。接著讓 Codex 使用 `mcp__subzero__delegate` 委派任務。系統會自動偵測你的專案目錄。
+**啟動：** 執行 `codex`，開啟一次 `/hooks`，核准 Subzero 的 `SessionStart` 鉤子。接著讓 Codex 使用 `mcp__subzero__delegate` 委派任務。系統會自動偵測你的專案目錄。
 
 ### 接著向你的代理下達指令
 
@@ -92,7 +92,7 @@ curl -fsSL https://raw.githubusercontent.com/qybaihe/subzero/main/scripts/instal
 
 ```mermaid
 flowchart LR
-  A["你 + 主代理\n(完整工具與審批)"] -->|"清晰的任務說明"| B["Sub Zero 子代理\n(~200 詞提示詞 + bash)"]
+  A["你 + 主代理\n(完整工具與審批)"] -->|"清晰的任務說明"| B["Subzero 子代理\n(~200 詞提示詞 + bash)"]
   B -->|"執行命令"| C["宿主 Shell / 沙箱"]
   C -->|"輸出"| B
   B <-->|"修剪歷史"| D["transcript.json"]
@@ -115,7 +115,7 @@ flowchart LR
 
 在 DeepSeek Harness `0.2.2-rc.5` 內基於 `kth/kimi-k3.1-pro`（`reasoningEffort: high`）進行了 36 次真實子代理執行：6 個編碼/研究任務 × 3 輪交替測試 × 2 個方案組。兩組收到的任務提示詞逐位元組完全相同。原始資料與腳本位於 [`bench/`](../../bench/README.md)。
 
-| 指標（每組 18 次執行） | 原生 `spawn` | Sub Zero | 變化 |
+| 指標（每組 18 次執行） | 原生 `spawn` | Subzero | 變化 |
 | :--- | ---: | ---: | ---: |
 | **驗證器通過率** | 15/18 (83.3%) | **17/18 (94.4%)** | +2 次執行通過 |
 | **平均輸入 Token**（含快取） | 122,563 | **21,144** | **-83%**（中位數 -85%） |
@@ -124,7 +124,7 @@ flowchart LR
 | **平均實際耗時** | 175.7s | **86.6s** | **-51%** |
 | **每任務平均模型呼叫次數** | 9.3 | **3.6** | **-61%** |
 
-| 任務 | 原生通過 | Sub Zero 通過 | 原生輸入 Token | Sub Zero 輸入 Token | 原生成本 | Sub Zero 成本 |
+| 任務 | 原生通過 | Subzero 通過 | 原生輸入 Token | Subzero 輸入 Token | 原生成本 | Subzero 成本 |
 | :--- | :---: | :---: | ---: | ---: | ---: | ---: |
 | `expr-parser` | 3/3 | 3/3 | 98,717 | **19,958** | $0.0705 | **$0.0370** |
 | `csv-normalizer` | 3/3 | 3/3 | 104,732 | **12,116** | $0.0845 | **$0.0365** |
@@ -140,17 +140,17 @@ flowchart LR
 | 來源 | 每輪發送的工具數 | 靜態提示詞 + Schema | 約計 Token |
 | :--- | :---: | :---: | ---: |
 | DSH 原生子代理 | 34 | 經稽核的 Harness 前綴（[來源](https://arxiv.org/abs/2612.02442)） | ~6,500 |
-| **Sub Zero** | **1**（`bash`） | 208 詞提示詞（1,268 字元）+ 752 字元 Schema = **2,020 字元** | **~505** |
+| **Subzero** | **1**（`bash`） | 208 詞提示詞（1,268 字元）+ 752 字元 Schema = **2,020 字元** | **~505** |
 
-**局限性。** 基準測試 1 涵蓋了 1 個模型與 1 個宿主上的 6 個自包含任務（輸入 Token 範圍：原生 24.7k 至 263.5k，Sub Zero 1.4k 至 96.7k）。`ledger-report` 的 4 次失敗是因為子代理在聊天摘要中提到了按比例計費的行為，但 `REPORT.md` 檔案中遺漏了這一點；驗證器在執行前已凍結。基準測試 2 是按約 4 字元/Token 進行的字元數估算，並非分詞器實測值。
+**局限性。** 基準測試 1 涵蓋了 1 個模型與 1 個宿主上的 6 個自包含任務（輸入 Token 範圍：原生 24.7k 至 263.5k，Subzero 1.4k 至 96.7k）。`ledger-report` 的 4 次失敗是因為子代理在聊天摘要中提到了按比例計費的行為，但 `REPORT.md` 檔案中遺漏了這一點；驗證器在執行前已凍結。基準測試 2 是按約 4 字元/Token 進行的字元數估算，並非分詞器實測值。
 
 ---
 
 ## ❓ 常見問題
 
 <details>
-<summary><strong>Sub Zero 會改變我的主代理嗎？</strong></summary>
-不會。你的主代理保留原有的工具、提示詞與審批流程。Sub Zero 只處理委派給子代理的任務。
+<summary><strong>Subzero 會改變我的主代理嗎？</strong></summary>
+不會。你的主代理保留原有的工具、提示詞與審批流程。Subzero 只處理委派給子代理的任務。
 </details>
 
 <details>
@@ -160,7 +160,7 @@ flowchart LR
 
 <details>
 <summary><strong>對話記錄儲存在哪裡？</strong></summary>
-每個子代理都會寫入宿主狀態目錄或系統暫存目錄下自己獨立的隔離目錄。Sub Zero 絕不會將工作階段檔案寫入你的程式碼儲存庫，也不會傳送任何遙測資料。
+每個子代理都會寫入宿主狀態目錄或系統暫存目錄下自己獨立的隔離目錄。Subzero 絕不會將工作階段檔案寫入你的程式碼儲存庫，也不會傳送任何遙測資料。
 </details>
 
 <details>

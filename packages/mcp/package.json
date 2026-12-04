@@ -1,7 +1,7 @@
 {
   "name": "@subzero/mcp",
   "version": "0.1.0",
-  "description": "Shared stdio MCP server running FreeHand-style subagents via @subzero/core.",
+  "description": "Shared stdio MCP server for Subzero zero-bloat single-shell subagents.",
   "license": "MIT",
   "type": "module",
   "main": "./dist/index.js",

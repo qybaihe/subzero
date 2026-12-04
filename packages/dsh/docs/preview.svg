@@ -1,67 +1,191 @@
-<svg width="640" height="300" viewBox="0 0 640 300" fill="none" xmlns="http://www.w3.org/2000/svg">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 524" width="1160" height="524">
   <defs>
-    <linearGradient id="sz-accent" x1="0" y1="0" x2="1" y2="1">
-      <stop stop-color="#69B9FF" />
-      <stop offset="1" stop-color="#324DE2" />
+    <linearGradient id="sz_light_en_ocean" x1="0.5" y1="0" x2="0.5" y2="1">
+      <stop offset="0%" stop-color="#e0f2fe" stop-opacity="0.46" />
+      <stop offset="58%" stop-color="#e0f2fe" stop-opacity="0.115" />
+      <stop offset="100%" stop-color="#f0f9ff" stop-opacity="0.0" />
     </linearGradient>
-    <linearGradient id="sz-panel" x1="0" y1="0" x2="0" y2="1">
-      <stop stop-color="#4A65E8" stop-opacity="0.16" />
-      <stop offset="1" stop-color="#45D9E7" stop-opacity="0.08" />
+    <linearGradient id="sz_light_en_waterline" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#0284c7" stop-opacity="0" />
+      <stop offset="12%" stop-color="#0284c7" stop-opacity="0.55" />
+      <stop offset="50%" stop-color="#0284c7" stop-opacity="0.95" />
+      <stop offset="88%" stop-color="#0284c7" stop-opacity="0.55" />
+      <stop offset="100%" stop-color="#0284c7" stop-opacity="0" />
     </linearGradient>
-    <marker id="sz-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M1 1L9 5L1 9" stroke="#658EFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+    <filter id="sz_light_en_shadow" x="-6%" y="-10%" width="112%" height="126%">
+      <feDropShadow dx="0" dy="3" stdDeviation="6" flood-color="#020617" flood-opacity="0.07" />
+    </filter>
+    <marker id="sz_light_en_aMain" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#0284c7" />
+    </marker>
+    <marker id="sz_light_en_aSub" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#64748b" />
+    </marker>
+    <marker id="sz_light_en_aMint" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#059669" />
     </marker>
   </defs>
 
-  <rect x="32" y="62" width="140" height="176" rx="10" fill="url(#sz-panel)" stroke="#658EFF" stroke-width="1.8" />
-  <circle cx="52" cy="84" r="6" fill="#69B9FF" />
-  <rect x="66" y="80" width="82" height="7" rx="3.5" fill="#658EFF" fill-opacity="0.75" />
-  <rect x="46" y="104" width="112" height="7" rx="3.5" fill="#7C8DA6" fill-opacity="0.55" />
-  <rect x="46" y="118" width="88" height="7" rx="3.5" fill="#7C8DA6" fill-opacity="0.4" />
-  <rect x="46" y="142" width="112" height="34" rx="6" fill="#324DE2" fill-opacity="0.22" stroke="#658EFF" stroke-width="1.2" />
-  <rect x="54" y="151" width="84" height="6" rx="3" fill="#8FB4FF" fill-opacity="0.85" />
-  <rect x="54" y="162" width="56" height="6" rx="3" fill="#8FB4FF" fill-opacity="0.6" />
-  <rect x="46" y="192" width="96" height="7" rx="3.5" fill="#7C8DA6" fill-opacity="0.4" />
-  <rect x="46" y="206" width="72" height="7" rx="3.5" fill="#7C8DA6" fill-opacity="0.3" />
+  <!-- Airy transparent sky above y=176; gentle glacial wash below y=176 -->
+  <rect x="12" y="176" width="1136" height="336" rx="16" fill="url(#sz_light_en_ocean)" />
 
-  <path d="M176 132H226" stroke="#658EFF" stroke-width="2.2" stroke-linecap="round" marker-end="url(#sz-arrow)" />
-  <path d="M226 168H176" stroke="#41E1AC" stroke-width="2.2" stroke-linecap="round" marker-end="url(#sz-arrow)" />
+  <!-- Zone headers -->
+  <text x="28" y="24" fill="#475569" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" font-weight="600" letter-spacing="1">ABOVE THE SURFACE · INTERACTIVE MAIN LOOP</text>
+  <text x="28" y="208" fill="#0369a1" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" font-weight="600" letter-spacing="1">BELOW THE SURFACE · @subzero/core</text>
 
-  <rect x="236" y="32" width="196" height="236" rx="12" fill="url(#sz-panel)" stroke="url(#sz-accent)" stroke-width="2.2" />
-  <g transform="translate(318 44) scale(0.55)">
-    <path d="M18 12.6L22.68 15.3V20.7L18 23.4L13.32 20.7V15.3L18 12.6Z" stroke="#4A65E8" stroke-width="2.3" stroke-linejoin="round" />
-    <path d="M18 12.6V7.2M22.68 15.3L27.36 12.6M22.68 20.7L27.36 23.4M18 23.4V28.8M13.32 20.7L8.64 23.4M13.32 15.3L8.64 12.6" stroke="#4A65E8" stroke-width="2.2" stroke-linecap="round" />
+  <!-- Policy pill top-right below waterline -->
+  <g transform="translate(744 190)">
+    <rect width="388" height="28" rx="14" fill="#f0f9ff" stroke="#bae6fd" stroke-width="1.1" />
+    <circle cx="18" cy="14" r="3.5" fill="#0284c7" />
+    <text x="202" y="18" text-anchor="middle" fill="#0369a1" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="500">policy: auto · frontier → Subzero · small → native</text>
   </g>
 
-  <rect x="254" y="72" width="160" height="52" rx="8" fill="#324DE2" fill-opacity="0.14" stroke="#658EFF" stroke-width="1.6" />
-  <path d="M268 90L276 97L268 104" stroke="#4A65E8" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
-  <path d="M281 105H294" stroke="#4A65E8" stroke-width="2.4" stroke-linecap="round" />
-  <rect x="306" y="87" width="94" height="6" rx="3" fill="#7C8DA6" fill-opacity="0.55" />
-  <rect x="306" y="99" width="68" height="6" rx="3" fill="#7C8DA6" fill-opacity="0.38" />
+  <!-- ================================================================ -->
+  <!-- ABOVE THE SURFACE                                                -->
+  <!-- ================================================================ -->
+  <!-- Card 1: You -->
+  <g transform="translate(28 46)" filter="url(#sz_light_en_shadow)">
+    <rect width="234" height="96" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3" />
+    <circle cx="34" cy="35" r="8" fill="none" stroke="#0284c7" stroke-width="2" />
+    <path d="M22 53 C22 46 46 46 46 53" fill="none" stroke="#0284c7" stroke-width="2" stroke-linecap="round" />
+    <text x="58" y="40" fill="#0f172a" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" font-weight="700">You</text>
+    <text x="58" y="62" fill="#334155" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13">Goals, questions &amp; reviews</text>
+    <text x="58" y="81" fill="#0369a1" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5">normal chat untouched</text>
+  </g>
 
-  <rect x="254" y="142" width="160" height="44" rx="8" fill="#324DE2" fill-opacity="0.14" stroke="#658EFF" stroke-width="1.6" />
-  <rect x="266" y="153" width="98" height="6" rx="3" fill="#7C8DA6" fill-opacity="0.55" />
-  <rect x="266" y="165" width="72" height="6" rx="3" fill="#7C8DA6" fill-opacity="0.38" />
-  <path d="M382 158L391 167L382 176" stroke="#41E1AC" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+  <!-- Bidirectional arrows: You <-> Host Main Agent -->
+  <line x1="270" y1="87" x2="354" y2="87" stroke="#0284c7" stroke-width="1.8" marker-end="url(#sz_light_en_aMain)" />
+  <line x1="358" y1="103" x2="274" y2="103" stroke="#64748b" stroke-width="1.8" marker-end="url(#sz_light_en_aSub)" />
+  <text x="314" y="79" text-anchor="middle" fill="#64748b" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11">prompt</text>
+  <text x="314" y="120" text-anchor="middle" fill="#64748b" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11">plan / ask</text>
 
-  <rect x="254" y="204" width="160" height="46" rx="8" fill="#324DE2" fill-opacity="0.14" stroke="#658EFF" stroke-width="1.6" />
-  <circle cx="274" cy="227" r="10" stroke="#658EFF" stroke-width="2.4" />
-  <path d="M274 221V227L279 230" stroke="#4A65E8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
-  <rect x="294" y="216" width="106" height="6" rx="3" fill="#658EFF" fill-opacity="0.7" />
-  <rect x="294" y="228" width="76" height="6" rx="3" fill="#41E1AC" fill-opacity="0.75" />
+  <!-- Card 2: Host Main Agent -->
+  <g transform="translate(366 40)" filter="url(#sz_light_en_shadow)">
+    <rect width="518" height="108" rx="14" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.3" />
+    <rect x="16" y="0" width="486" height="3" rx="1.5" fill="#0284c7" fill-opacity="0.9" />
+    <text x="24" y="34" fill="#0f172a" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="18" font-weight="700">Host Main Agent</text>
+    <text x="190" y="34" fill="#0369a1" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" font-weight="500">full tools · approvals · interactive UI</text>
+    <text x="24" y="58" fill="#334155" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13">Keeps your host's native workflow and delegates bounded tasks below.</text>
+    <g transform="translate(24 73)" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5">
+      <rect width="136" height="22" rx="6" fill="#f1f5f9" stroke="#cbd5e1" />
+      <text x="68" y="15" text-anchor="middle" fill="#0f172a">DeepSeek Harness</text>
 
-  <path d="M334 124V138" stroke="#658EFF" stroke-width="2.2" stroke-linecap="round" marker-end="url(#sz-arrow)" />
-  <path d="M414 164C428 164 428 98 418 98" stroke="#658EFF" stroke-width="2" stroke-linecap="round" stroke-dasharray="4 4" marker-end="url(#sz-arrow)" />
+      <rect x="146" width="50" height="22" rx="6" fill="#f1f5f9" stroke="#cbd5e1" />
+      <text x="171" y="15" text-anchor="middle" fill="#0f172a">Pi</text>
 
-  <path d="M436 150H486" stroke="#41E1AC" stroke-width="2.2" stroke-linecap="round" marker-end="url(#sz-arrow)" />
+      <rect x="206" width="96" height="22" rx="6" fill="#f1f5f9" stroke="#cbd5e1" />
+      <text x="254" y="15" text-anchor="middle" fill="#0f172a">Kimi Code</text>
 
-  <rect x="496" y="82" width="112" height="136" rx="10" fill="url(#sz-panel)" stroke="#41E1AC" stroke-width="1.8" />
-  <circle cx="518" cy="106" r="9" stroke="#41E1AC" stroke-width="2.2" />
-  <path d="M513.5 106L517 109.5L523 103" stroke="#41E1AC" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
-  <rect x="534" y="102" width="58" height="7" rx="3.5" fill="#7C8DA6" fill-opacity="0.6" />
-  <rect x="510" y="128" width="84" height="7" rx="3.5" fill="#7C8DA6" fill-opacity="0.55" />
-  <rect x="510" y="142" width="68" height="7" rx="3.5" fill="#7C8DA6" fill-opacity="0.4" />
-  <rect x="510" y="156" width="78" height="7" rx="3.5" fill="#7C8DA6" fill-opacity="0.4" />
-  <rect x="510" y="182" width="84" height="22" rx="5" fill="#324DE2" fill-opacity="0.2" stroke="#658EFF" stroke-width="1.2" />
-  <rect x="518" y="190" width="66" height="6" rx="3" fill="#8FB4FF" fill-opacity="0.85" />
+      <rect x="312" width="114" height="22" rx="6" fill="#f1f5f9" stroke="#cbd5e1" />
+      <text x="369" y="15" text-anchor="middle" fill="#0f172a">OpenAI Codex</text>
+    </g>
+  </g>
+
+  <!-- Callout top-right -->
+  <g transform="translate(914 46)">
+    <rect width="218" height="96" rx="14" fill="#f8fafc" stroke="#cbd5e1" stroke-dasharray="4 4" stroke-width="1.2" />
+    <text x="20" y="31" fill="#0f172a" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13.5" font-weight="700">Why split here?</text>
+    <text x="20" y="52" fill="#334155" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12">Humans steer above.</text>
+    <text x="20" y="70" fill="#334155" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12">Subagents run unattended</text>
+    <text x="20" y="87" fill="#0369a1" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12" font-weight="600">with ~12x less static bloat.</text>
+  </g>
+
+  <!-- ================================================================ -->
+  <!-- RAZOR-CRISP ARCTIC WATERLINE (y=176)                             -->
+  <!-- ================================================================ -->
+  <line x1="12" y1="176" x2="1148" y2="176" stroke="url(#sz_light_en_waterline)" stroke-width="2" />
+
+  <!-- Cross-waterline arrows -->
+  <path d="M 454 148 L 454 196 Q 454 212 434 212 L 368 212 Q 348 212 348 228 L 348 244"
+    fill="none" stroke="#0284c7" stroke-width="2" marker-end="url(#sz_light_en_aMain)" />
+  <g transform="translate(374 162)">
+    <rect width="160" height="26" rx="13" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.2" />
+    <text x="80" y="17" text-anchor="middle" fill="#0369a1" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" font-weight="600">1. delegate brief</text>
+  </g>
+
+  <path d="M 422 248 L 422 232 Q 422 218 444 218 L 622 218 Q 642 218 642 200 L 642 154"
+    fill="none" stroke="#059669" stroke-width="2" marker-end="url(#sz_light_en_aMint)" />
+  <g transform="translate(556 162)">
+    <rect width="172" height="26" rx="13" fill="#ecfdf5" stroke="#059669" stroke-width="1.2" />
+    <text x="86" y="17" text-anchor="middle" fill="#047857" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" font-weight="600">4. concise handoff</text>
+  </g>
+
+  <!-- ================================================================ -->
+  <!-- BELOW THE SURFACE: CORE & SATELLITES                             -->
+  <!-- ================================================================ -->
+  <!-- Central Core Card -->
+  <g transform="translate(28 250)" filter="url(#sz_light_en_shadow)">
+    <rect width="450" height="134" rx="16" fill="#ffffff" stroke="#0284c7" stroke-width="2" />
+    <!-- Mini sculpted iceberg mark -->
+    <g transform="translate(20 18)">
+      <rect width="38" height="38" rx="9" fill="#040d1e" stroke="#38bdf8" stroke-opacity="0.55" />
+      <polygon points="13,16 9,21 11,27 19,33 27,27 29,21 25,16" fill="#0284c7" />
+      <polygon points="13,16 9,21 19,22 19,33 11,27" fill="#38bdf8" />
+      <polygon points="13,16 15.5,12 19,7.5 18.5,16" fill="#ffffff" />
+      <polygon points="19,7.5 22,12 25,16 18.5,16" fill="#7dd3fc" />
+      <line x1="5" y1="16" x2="33" y2="16" stroke="#e0f2fe" stroke-width="1.2" />
+    </g>
+
+    <text x="72" y="36" fill="#0f172a" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="19" font-weight="800">Subzero Subagent Loop</text>
+    <text x="72" y="55" fill="#0369a1" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" font-weight="500">unattended turn loop · @subzero/core</text>
+
+    <g transform="translate(20 74)" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11">
+      <rect width="132" height="24" rx="6" fill="#f0f9ff" stroke="#7dd3fc" />
+      <text x="66" y="16" text-anchor="middle" fill="#0369a1" font-weight="500">~208-word prompt</text>
+
+      <rect x="142" width="138" height="24" rx="6" fill="#f0f9ff" stroke="#7dd3fc" />
+      <text x="211" y="16" text-anchor="middle" fill="#0369a1" font-weight="600">~505 tok prefix</text>
+
+      <rect x="290" width="118" height="24" rx="6" fill="#f0f9ff" stroke="#7dd3fc" />
+      <text x="349" y="16" text-anchor="middle" fill="#0369a1" font-weight="500">1 tool: bash</text>
+    </g>
+
+    <text x="20" y="118" fill="#334155" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5">Batches inspections, edits &amp; tests in fewer turns until done.</text>
+  </g>
+
+  <!-- Core <-> Host Shell arrows -->
+  <path d="M 482 296 L 674 296" fill="none" stroke="#0284c7" stroke-width="2" marker-end="url(#sz_light_en_aMain)" />
+  <text x="580" y="286" text-anchor="middle" fill="#0369a1" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" font-weight="600">2. bash(cmd, timeout_s)</text>
+
+  <path d="M 678 336 L 486 336" fill="none" stroke="#64748b" stroke-width="2" marker-end="url(#sz_light_en_aSub)" />
+  <text x="582" y="354" text-anchor="middle" fill="#64748b" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5">stdout / stderr / exit</text>
+
+  <!-- Satellite 1: Host Shell & Sandbox -->
+  <g transform="translate(682 248)" filter="url(#sz_light_en_shadow)">
+    <rect width="450" height="136" rx="14" fill="#ffffff" stroke="#bae6fd" stroke-width="1.4" />
+    <text x="22" y="34" fill="#0f172a" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="17" font-weight="700">Host Shell &amp; Sandbox</text>
+    <rect x="294" y="16" width="134" height="24" rx="12" fill="#ecfdf5" stroke="#6ee7b7" />
+    <text x="361" y="32" text-anchor="middle" fill="#047857" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="600">sandbox inherited</text>
+
+    <text x="22" y="60" fill="#334155" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5">Single composable shell with model-chosen timeout (1 to 86,400 s).</text>
+    <text x="22" y="82" fill="#64748b" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5">• DSH: ctx.shell (parent sandboxPolicy)</text>
+    <text x="22" y="101" fill="#64748b" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5">• Codex: codex sandbox (Seatbelt / Landlock)</text>
+    <text x="22" y="120" fill="#64748b" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5">• Pi / Kimi / MCP: process-group shell + scrubbed env</text>
+  </g>
+
+  <!-- Core -> Memory & Meter arrows -->
+  <path d="M 188 386 L 188 422" fill="none" stroke="#0284c7" stroke-width="1.8" marker-start="url(#sz_light_en_aMain)" marker-end="url(#sz_light_en_aMain)" />
+  <text x="200" y="409" fill="#0369a1" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="500">3a. read / prune via shell</text>
+
+  <path d="M 388 386 L 388 406 Q 388 414 402 414 L 614 414 Q 628 414 628 422 L 628 424"
+    fill="none" stroke="#059669" stroke-width="1.8" marker-end="url(#sz_light_en_aMint)" />
+  <text x="508" y="406" text-anchor="middle" fill="#059669" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="500">3b. appended every turn</text>
+
+  <!-- Satellite 2: transcript.json -->
+  <g transform="translate(28 428)" filter="url(#sz_light_en_shadow)">
+    <rect width="522" height="82" rx="14" fill="#ffffff" stroke="#bae6fd" stroke-width="1.4" />
+    <text x="22" y="30" fill="#0f172a" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="15.5" font-weight="700">transcript.json</text>
+    <text x="176" y="30" fill="#0369a1" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="600">Self-edited working memory</text>
+    <text x="22" y="52" fill="#334155" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="12.5">Isolated per child outside your repo. Model prunes noisy logs at boundaries.</text>
+    <text x="22" y="70" fill="#64748b" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11">SHA-256 edit check · pair validation · HTTP 400 rollback</text>
+  </g>
+
+  <!-- Satellite 3: [harness] meter -->
+  <g transform="translate(580 428)" filter="url(#sz_light_en_shadow)">
+    <rect width="552" height="82" rx="14" fill="#ffffff" stroke="#6ee7b7" stroke-width="1.4" />
+    <text x="22" y="30" fill="#0f172a" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="15.5" font-weight="700">[harness] meter</text>
+    <text x="182" y="30" fill="#059669" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="13" font-weight="600">Live cost &amp; context feedback</text>
+    <rect x="22" y="42" width="508" height="28" rx="7" fill="#f8fafc" stroke="#a7f3d0" />
+    <text x="276" y="60" text-anchor="middle" fill="#065f46" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11">[harness] turn 4 | ctx 9,040/1M | in 19k (10k cached) out 2k | $0.04</text>
+  </g>
 </svg>

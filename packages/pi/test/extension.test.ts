@@ -44,7 +44,7 @@ describe("@subzero/pi extension", () => {
   it("registers the subagent tool on a real AgentSession by default and honors a custom name", async () => {
     harness = await createHarness();
     expect(harness.session.getActiveToolNames()).toContain("subagent");
-    expect(harness.getTool("subagent").description).toContain("FreeHand-style Subzero subagents");
+    expect(harness.getTool("subagent").description).toContain("Subzero's zero-bloat subagent engine");
     harness.dispose();
 
     harness = await createHarness({ toolName: "freehand_subagent" });
@@ -71,7 +71,7 @@ describe("@subzero/pi extension", () => {
     });
     const tools = harness.session.getAllTools();
     expect(tools.find((tool) => tool.name === "subagent")?.description).toBe("Another subagent implementation");
-    expect(tools.find((tool) => tool.name === "freehand_subagent")?.description).toContain("Subzero subagents");
+    expect(tools.find((tool) => tool.name === "freehand_subagent")?.description).toContain("Subzero's zero-bloat subagent engine");
   });
 
   it("runs a full parent -> subagent -> bash -> handoff flow with isolated transcript and meter", async () => {

@@ -19,10 +19,10 @@ export const FALLBACK_TOOL_NAME = "freehand_subagent";
 export const TOOL_NAME_FLAG = "subzero-tool-name";
 
 export const SUBAGENT_TOOL_DESCRIPTION = [
-  "Delegate one or more tasks to FreeHand-style Subzero subagents with isolated context windows.",
-  "Each child runs a minimal loop with only bash(command, timeout_s, description), an editable transcript.json, and a per-turn [harness] meter.",
+  "Delegate one or more bounded tasks to Subzero's zero-bloat subagent engine with isolated context windows.",
+  "Each child runs unattended on a single bash(command, timeout_s, description) tool with self-pruning transcript.json memory and a live [harness] usage meter.",
   "Use single mode ({ description, prompt, name?, cwd?, model?, thinking? }) or parallel mode ({ tasks: [...] }, up to 8 tasks, max 4 concurrent).",
-  "The child has no interactive user: give complete instructions and expect a final handoff summary with files produced and verification results.",
+  "The child has no interactive user: give complete instructions and expect a concise handoff with files produced and verification results.",
 ].join(" ");
 
 export interface SubzeroPiOptions {
@@ -114,9 +114,9 @@ export function createSubzeroExtension(options: SubzeroPiOptions = {}): (pi: Ext
 
       const definition: ToolDefinition<typeof SubagentToolParameters, SubagentToolDetails> = {
         name: chosen,
-        label: "Subagent",
+        label: "Subzero",
         description: SUBAGENT_TOOL_DESCRIPTION,
-        promptSnippet: "Delegate tasks to FreeHand-style minimal subagents (single or parallel)",
+        promptSnippet: "Delegate tasks to Subzero zero-bloat single-shell subagents (single or parallel)",
         promptGuidelines: [
           `Use ${chosen} to delegate well-scoped coding, research, or verification tasks to an isolated minimal agent loop.`,
           `When calling ${chosen}, write complete instructions in prompt because the subagent has no interactive user and cannot ask follow-up questions.`,

@@ -1,7 +1,7 @@
 {
   "name": "@subzero/core",
   "version": "0.1.0",
-  "description": "Shared FreeHand-style minimal subagent runtime for Subzero.",
+  "description": "Shared zero-bloat single-shell subagent runtime for Subzero.",
   "license": "MIT",
   "type": "module",
   "main": "./dist/index.js",

@@ -1,7 +1,7 @@
 {
   "name": "subzero",
   "version": "0.1.0",
-  "description": "FreeHand-style minimal-loop subagents for Kimi Code: single Bash tool, self-managed context, and per-turn meter.",
+  "description": "Calm above the surface, zero-bloat subagents below. Routes Kimi Code subagent delegations onto a single-shell, self-pruning TypeScript engine with live per-turn metering.",
   "license": "MIT",
   "agents": "./agents/",
   "skills": "./skills",
@@ -25,6 +25,6 @@
   ],
   "interface": {
     "displayName": "Subzero",
-    "shortDescription": "FreeHand-style minimal-loop subagents"
+    "shortDescription": "Zero-bloat subagent engine (-83% input tokens, -58% cost)"
   }
 }

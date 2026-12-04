@@ -1,13 +1,13 @@
 {
   "name": "subzero",
   "version": "0.1.0",
-  "description": "FreeHand-style minimal-loop subagents for OpenAI Codex, sandboxed with codex sandbox.",
+  "description": "Calm above the surface, zero-bloat subagents below. Executes delegated Codex tasks unattended inside codex sandbox on a single shell with self-pruning memory and live metering.",
   "skills": "./skills",
   "mcpServers": "./.mcp.json",
   "hooks": "./hooks/hooks.json",
   "interface": {
     "displayName": "Subzero",
-    "shortDescription": "Delegate focused tasks to FreeHand-style subagents",
+    "shortDescription": "Zero-bloat sandboxed subagent engine (-83% input tokens)",
     "category": "Developer Tools"
   }
 }

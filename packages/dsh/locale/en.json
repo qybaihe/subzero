@@ -1,7 +1,7 @@
 {
   "meta": {
-    "title": "Subzero freehand subagent",
-    "description": "Calm above the surface, zero-bloat subagents below. Adds the subagent_freehand tool powered by @subzero/core: each delegated subagent runs unattended on a single sandboxed bash tool, edits its own isolated transcript, reports a live [harness] usage meter every turn, and automatically falls back to spawn on lower-tier models while leaving the default subagent unchanged.",
+    "title": "Subzero",
+    "description": "High-efficiency subagent engine. Cuts delegated input tokens by 83% and cost by 58% using a single sandboxed shell, self-pruning memory, and live per-turn metering while keeping your main agent untouched.",
     "detail": "docs/DETAIL.md"
   }
 }

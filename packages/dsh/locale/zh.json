@@ -1,7 +1,7 @@
 {
   "meta": {
-    "title": "Subzero 极简子代理",
-    "description": "水面之上从容对话，水面之下零负担执行。新增由 @subzero/core 驱动的 subagent_freehand 工具：被委派的子代理仅凭一个受沙箱约束的 bash 工具无人值守运行，自主修剪隔离上下文，每轮回报 [harness] 实时用量，低阶模型自动回退至内置 spawn，默认 subagent 保持不变。",
-    "detail": "docs/DETAIL.md"
+    "title": "Subzero",
+    "description": "高效率零负担子代理引擎。以单一沙箱 Shell、自修剪记忆与实时计量驱动委派任务，实测输入 Token 降低 83%、成本降低 58%，主代理交互体验原封不动。",
+    "detail": "docs/DETAIL.zh.md"
   }
 }

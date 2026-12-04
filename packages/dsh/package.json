@@ -1,7 +1,7 @@
 {
   "name": "@subzero/dsh",
   "version": "0.1.0",
-  "description": "FreeHand-style minimal subagent provider for DeepSeek Harness, powered by @subzero/core.",
+  "description": "High-efficiency single-shell subagent engine for DeepSeek Harness, powered by @subzero/core.",
   "license": "MIT",
   "type": "module",
   "main": "./dist/index.js",

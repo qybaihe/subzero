@@ -1,7 +1,7 @@
 {
   "name": "@subzero/codex",
   "version": "0.1.0",
-  "description": "OpenAI Codex plugin for Subzero FreeHand-style minimal-loop subagents.",
+  "description": "Zero-bloat sandboxed subagent plugin for OpenAI Codex, powered by @subzero/core.",
   "license": "MIT",
   "type": "module",
   "bin": {

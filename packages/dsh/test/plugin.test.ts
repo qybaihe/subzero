@@ -41,12 +41,14 @@ describe("@subzero/dsh plugin", () => {
       .object({ meta: z.object({ title: z.string(), description: z.string(), detail: z.literal("docs/DETAIL.md") }) })
       .parse(JSON.parse(readFileSync(join(packageRoot, "locale/en.json"), "utf8")));
     const zh = z
-      .object({ meta: z.object({ title: z.string(), description: z.string(), detail: z.literal("docs/DETAIL.md") }) })
+      .object({ meta: z.object({ title: z.string(), description: z.string(), detail: z.literal("docs/DETAIL.zh.md") }) })
       .parse(JSON.parse(readFileSync(join(packageRoot, "locale/zh.json"), "utf8")));
-    expect(en.meta.title).toBe("Subzero freehand subagent");
-    expect(zh.meta.title.length).toBeGreaterThan(0);
+    expect(en.meta.title).toBe("Subzero");
+    expect(zh.meta.title).toBe("Subzero");
     expect(statSync(join(packageRoot, en.meta.detail)).size).toBeLessThan(1024 * 1024);
+    expect(statSync(join(packageRoot, zh.meta.detail)).size).toBeLessThan(1024 * 1024);
     expect(statSync(join(packageRoot, "docs/preview.svg")).size).toBeLessThan(256 * 1024);
+    expect(statSync(join(packageRoot, "docs/preview-zh.svg")).size).toBeLessThan(256 * 1024);
     const iconStat = statSync(join(packageRoot, "icon.svg"));
     expect(iconStat.size).toBeGreaterThan(0);
     expect(iconStat.size).toBeLessThan(256 * 1024);

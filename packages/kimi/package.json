@@ -1,7 +1,7 @@
 {
   "name": "@subzero/kimi",
   "version": "0.1.0",
-  "description": "Kimi Code plugin packaging Subzero FreeHand-style subagents (agent profile, PreToolUse hook, and MCP server).",
+  "description": "Zero-bloat single-shell subagent plugin for Kimi Code, powered by @subzero/core.",
   "license": "MIT",
   "type": "module",
   "main": "./dist/index.js",

@@ -1,7 +1,7 @@
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { parseTranscriptJson } from "@subzero/core";
+import { mapWithConcurrencyLimit as coreMapWithConcurrencyLimit, parseTranscriptJson } from "@subzero/core";
 import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai";
 import type { TranscriptContext } from "@earendil-works/pi-ai";
 import { afterEach, describe, expect, it } from "vitest";
@@ -22,6 +22,7 @@ describe("parallel subagent delegation", () => {
   });
 
   it("mapWithConcurrencyLimit never exceeds the limit and preserves result order", async () => {
+    expect(mapWithConcurrencyLimit).toBe(coreMapWithConcurrencyLimit);
     let active = 0;
     let peak = 0;
     const results = await mapWithConcurrencyLimit([1, 2, 3, 4, 5, 6, 7, 8], 4, async (value) => {

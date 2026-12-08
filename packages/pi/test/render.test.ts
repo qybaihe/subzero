@@ -359,6 +359,63 @@ describe("@subzero/pi native TUI rendering", () => {
     expect(joined).toContain("Total: $1.3160 · in 1.6k (cached 500) · out 200 · 2 turns · 1.3s");
   });
 
+  it("renders max_duration state in collapsed, expanded, and legacy parallel outputs", async () => {
+    harness = await createHarness();
+    const tool = harness.getTool("subagent");
+    if (tool.renderResult === undefined) {
+      throw new Error("expected renderResult");
+    }
+    const details: SubagentToolDetails = {
+      mode: "parallel",
+      isError: true,
+      children: [
+        {
+          childId: "slow",
+          name: "Slow child",
+          description: "Slow task",
+          model: "faux/faux-frontier",
+          state: "max_duration",
+          activity: "max_duration",
+        },
+      ],
+      usage: {
+        inputTokens: 0,
+        cachedInputTokens: 0,
+        cacheWriteTokens: 0,
+        outputTokens: 0,
+        turns: 0,
+        toolCalls: 0,
+        contextEdits: 0,
+        elapsedMs: 1_000,
+      },
+    };
+    const text = [
+      "Parallel: 0/1 succeeded",
+      "### [Slow child] max_duration (faux/faux-frontier)",
+      "Status: max_duration\nmax_duration_s=1 reached\nTranscript: /tmp/slow/transcript.json",
+      "[harness] turn 0 | context 0 tokens | total in 0 (cached 0) out 0 | $0.00 | 0.0 min elapsed",
+    ].join("\n\n");
+    const collapsed = tool.renderResult(
+      { content: [{ type: "text", text }], details },
+      resultOptions(false),
+      theme,
+      createRenderContext({ tasks: [{ description: "Slow task", prompt: "Sleep" }] }),
+    );
+    expect(renderPlain(collapsed).join("\n")).toContain("✗ Slow task · max_duration");
+
+    const { handoff: _handoff, ...withoutHandoff } = details.children[0]!;
+    const legacyDetails: SubagentToolDetails = { ...details, children: [withoutHandoff] };
+    const expanded = tool.renderResult(
+      { content: [{ type: "text", text }], details: legacyDetails },
+      resultOptions(true),
+      theme,
+      createRenderContext({ tasks: [{ description: "Slow task", prompt: "Sleep" }] }, { expanded: true }),
+    );
+    const expandedPlain = renderPlain(expanded, 140).join("\n");
+    expect(expandedPlain).toContain("[max_duration]");
+    expect(expandedPlain).toContain("max_duration_s=1 reached");
+  });
+
   it("renders per-child prompts, handoffs, and error text in expanded parallel mode", async () => {
     harness = await createHarness();
     const tool = harness.getTool("subagent");

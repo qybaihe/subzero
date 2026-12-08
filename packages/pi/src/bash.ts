@@ -2,7 +2,7 @@ import { type ChildProcessByStdio, spawn } from "node:child_process";
 import { constants as osConstants } from "node:os";
 import type { Readable, Writable } from "node:stream";
 import { StringDecoder } from "node:string_decoder";
-import type { BashRequest, BashResult, SubzeroHost, TimeoutSeconds } from "@subzero/core";
+import { isTruthyFlag, scrubSecretEnv, type BashRequest, type BashResult, type SubzeroHost, type TimeoutSeconds } from "@subzero/core";
 import { getShellConfig } from "@earendil-works/pi-coding-agent";
 
 type ShellConfig = ReturnType<typeof getShellConfig>;
@@ -19,6 +19,8 @@ export interface PiBashExecutorOptions {
   readonly cwd: string;
   readonly maxOutputBytes?: number;
   readonly resolveShell?: () => ShellConfig;
+  readonly env?: NodeJS.ProcessEnv;
+  readonly allowSecrets?: boolean;
 }
 
 function signalProcess(target: number, signal: NodeJS.Signals | 0): boolean {
@@ -74,10 +76,12 @@ function shellInvocation(
 function spawnShell(
   invocation: { command: string; args: string[]; stdin?: string },
   cwd: string,
+  env: Record<string, string>,
 ): ChildProcessByStdio<Writable | null, Readable, Readable> {
   if (invocation.stdin === undefined) {
     return spawn(invocation.command, invocation.args, {
       cwd,
+      env,
       detached: process.platform !== "win32",
       stdio: ["ignore", "pipe", "pipe"],
       windowsHide: true,
@@ -85,6 +89,7 @@ function spawnShell(
   }
   const child = spawn(invocation.command, invocation.args, {
     cwd,
+    env,
     detached: process.platform !== "win32",
     stdio: ["pipe", "pipe", "pipe"],
     windowsHide: true,
@@ -101,6 +106,10 @@ function sanitizeOutput(raw: string): string {
 export function createPiBashExecutor(options: PiBashExecutorOptions): SubzeroHost["execBash"] {
   const maxOutputBytes = options.maxOutputBytes ?? DEFAULT_MAX_OUTPUT_BYTES;
   const resolveShell = options.resolveShell ?? (() => getShellConfig());
+  const baseEnv = options.env ?? process.env;
+  const childEnv = scrubSecretEnv(baseEnv, {
+    allowSecrets: options.allowSecrets ?? isTruthyFlag(baseEnv.SUBZERO_BASH_INHERIT_SECRETS),
+  });
 
   return async ({ command, timeoutS, signal }: BashRequest): Promise<BashResult> => {
     if (signal.aborted) {
@@ -118,7 +127,7 @@ export function createPiBashExecutor(options: PiBashExecutorOptions): SubzeroHos
       };
     }
 
-    const child = spawnShell(shellInvocation(shellConfig, command), options.cwd);
+    const child = spawnShell(shellInvocation(shellConfig, command), options.cwd, childEnv);
     const childPid = child.pid;
 
     const decoder = new StringDecoder("utf8");

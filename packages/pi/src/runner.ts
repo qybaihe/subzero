@@ -2,9 +2,13 @@ import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import {
   addUsage,
+  createIsolatedWorkspace,
   emptyUsage,
   formatMeter,
+  mapWithConcurrencyLimit,
+  pruneStaleSessions,
   runSubzero,
+  type IsolatedWorkspace,
   type MeterSnapshot,
   type ModelPrices,
   type SubzeroEvent,
@@ -12,7 +16,9 @@ import {
   type SubzeroPolicy,
   type SubzeroResult,
   type SubzeroStopReason,
+  type TimeoutSeconds,
   type TokenUsage,
+  type WorkspaceSummary,
 } from "@subzero/core";
 import type { Api, Model } from "@earendil-works/pi-ai";
 import { getAgentDir } from "@earendil-works/pi-coding-agent";
@@ -20,6 +26,8 @@ import { z } from "zod";
 import { createPiBashExecutor } from "./bash.js";
 import { createPiModelCaller, resolveChildModel, toModelRoute, type PiModelRegistry } from "./model.js";
 import { MAX_CONCURRENCY, type DelegatedTask, type SubagentRequest, type ThinkingLevel } from "./schema.js";
+
+export { mapWithConcurrencyLimit } from "@subzero/core";
 
 export const ChildUsageSchema = z.object({
   inputTokens: z.number(),
@@ -47,6 +55,9 @@ export interface ChildRunRecord {
   readonly meterLine?: string;
   readonly prices?: ModelPrices;
   readonly transcriptPath: string;
+  readonly patchPath?: string;
+  readonly preservedWorktreePath?: string;
+  readonly changedFiles?: readonly string[];
 }
 
 export const ChildProgressStateSchema = z.enum([
@@ -56,6 +67,7 @@ export const ChildProgressStateSchema = z.enum([
   "aborted",
   "max_turns",
   "max_cost",
+  "max_duration",
   "refusal",
   "error",
   "bypassed_policy",
@@ -73,6 +85,9 @@ export const ChildProgressSchema = z.object({
   handoff: z.string().optional(),
   prompt: z.string().optional(),
   usage: ChildUsageSchema.optional(),
+  patchPath: z.string().optional(),
+  preservedWorktreePath: z.string().optional(),
+  changedFiles: z.array(z.string()).readonly().optional(),
 });
 export type ChildProgress = z.infer<typeof ChildProgressSchema>;
 
@@ -227,6 +242,7 @@ export interface RunChildOptions {
   readonly policy?: SubzeroPolicy;
   readonly maxTurns?: number;
   readonly maxCostUsd?: number;
+  readonly maxDurationS?: TimeoutSeconds;
   readonly signal?: AbortSignal;
   readonly onProgress?: (progress: ChildProgress) => void;
 }
@@ -237,6 +253,20 @@ export function defaultSessionsRoot(): string {
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+function resolvePolicy(explicit: SubzeroPolicy | undefined): SubzeroPolicy {
+  if (explicit !== undefined) {
+    return explicit;
+  }
+  switch (process.env.SUBZERO_POLICY?.trim().toLowerCase()) {
+    case "always":
+      return { mode: "always" };
+    case "never":
+      return { mode: "never" };
+    default:
+      return { mode: "auto" };
+  }
 }
 
 export function aggregateUsage(records: readonly ChildRunRecord[], elapsedMs: number): ChildUsage {
@@ -281,10 +311,28 @@ export function fallbackMeterLine(model: string, usage: ChildUsage): string {
 
 export function formatChildHandoffBody(record: ChildRunRecord): string {
   const reason = record.summary.trim().length > 0 ? record.summary.trim() : "(no output)";
+  const lines: string[] = [];
   if (record.status === "completed") {
-    return reason;
+    lines.push(reason);
+  } else {
+    lines.push(`Status: ${record.status}`, reason);
+    if (record.status === "bypassed_policy") {
+      lines.push('Model bypassed by Subzero auto policy; pass a frontier model or configure policy: { mode: "always" }');
+    }
+    lines.push(`Transcript: ${record.transcriptPath}`);
   }
-  return `Status: ${record.status}\n${reason}\nTranscript: ${record.transcriptPath}`;
+  if (record.patchPath !== undefined || record.preservedWorktreePath !== undefined) {
+    if (record.preservedWorktreePath !== undefined) {
+      lines.push(`Worktree: ${record.preservedWorktreePath}`);
+    }
+    if (record.patchPath !== undefined) {
+      lines.push(`Patch: ${record.patchPath}`);
+    }
+    if (record.changedFiles !== undefined) {
+      lines.push(`Changed files: ${record.changedFiles.join(", ")}`);
+    }
+  }
+  return lines.join("\n");
 }
 
 export function formatChildHandoff(record: ChildRunRecord): string {
@@ -307,31 +355,6 @@ export function formatSubagentOutput(mode: "single" | "parallel", records: reado
 
 export function isFailedStatus(status: ChildProgressState): boolean {
   return status !== "pending" && status !== "running" && status !== "completed";
-}
-
-export async function mapWithConcurrencyLimit<TIn, TOut>(
-  items: readonly TIn[],
-  concurrency: number,
-  fn: (item: TIn, index: number) => Promise<TOut>,
-): Promise<TOut[]> {
-  if (items.length === 0) {
-    return [];
-  }
-  const limit = Math.max(1, Math.min(concurrency, items.length));
-  const results: TOut[] = new Array<TOut>(items.length);
-  let nextIndex = 0;
-  const workers = Array.from({ length: limit }, async () => {
-    while (nextIndex < items.length) {
-      const current = nextIndex;
-      nextIndex += 1;
-      const item = items[current];
-      if (item !== undefined) {
-        results[current] = await fn(item, current);
-      }
-    }
-  });
-  await Promise.all(workers);
-  return results;
 }
 
 function describeEvent(event: SubzeroEvent): string | undefined {
@@ -407,6 +430,9 @@ export async function runChild(options: RunChildOptions): Promise<ChildRunRecord
       activity,
       ...(meterLine === undefined ? {} : { meterLine }),
       ...(record === undefined ? {} : { handoff: formatChildHandoffBody(record), usage: record.usage }),
+      ...(record?.patchPath === undefined ? {} : { patchPath: record.patchPath }),
+      ...(record?.preservedWorktreePath === undefined ? {} : { preservedWorktreePath: record.preservedWorktreePath }),
+      ...(record?.changedFiles === undefined ? {} : { changedFiles: record.changedFiles }),
     });
   };
 
@@ -428,7 +454,16 @@ export async function runChild(options: RunChildOptions): Promise<ChildRunRecord
   emit("running", "starting");
 
   let result: SubzeroResult;
+  let workspace: IsolatedWorkspace | undefined;
+  let workspaceSummary: WorkspaceSummary | undefined;
   try {
+    workspace = createIsolatedWorkspace({
+      workdir: options.task.cwd,
+      sessionDir,
+      mode: options.task.isolation,
+    });
+    const workdir = workspace.workdir;
+    const maxDurationS = options.task.maxDurationS ?? options.maxDurationS;
     const { model, thinking: specThinking } = resolveChildModel(options.registry, options.parentModel, options.task.model);
     const thinking = options.task.thinking ?? specThinking ?? options.defaultThinking;
     modelLabel = `${model.provider}/${model.id}`;
@@ -446,17 +481,18 @@ export async function runChild(options: RunChildOptions): Promise<ChildRunRecord
         ...(thinking === undefined ? {} : { thinking }),
         sessionId: childId,
       }),
-      execBash: createPiBashExecutor({ cwd: options.task.cwd }),
+      execBash: createPiBashExecutor({ cwd: workdir }),
     };
     emit("running", "turn 1");
     result = await runSubzero({
       host,
       config: {
-        workdir: options.task.cwd,
+        workdir,
         sessionDir,
-        policy: options.policy ?? { mode: "always" },
+        policy: resolvePolicy(options.policy),
         ...(options.maxTurns === undefined ? {} : { maxTurns: options.maxTurns }),
         ...(options.maxCostUsd === undefined ? {} : { maxCostUsd: options.maxCostUsd }),
+        ...(maxDurationS === undefined ? {} : { maxDurationS }),
       },
       task: options.task.prompt,
       ...(options.signal === undefined ? {} : { signal: options.signal }),
@@ -472,6 +508,14 @@ export async function runChild(options: RunChildOptions): Promise<ChildRunRecord
     });
   } catch (error) {
     result = errorResult(error, transcriptPath);
+  } finally {
+    if (workspace?.mode === "worktree") {
+      try {
+        workspaceSummary = workspace.finalize({ preserveIfDirty: true });
+      } catch (error) {
+        result = errorResult(error, transcriptPath);
+      }
+    }
   }
 
   const record: ChildRunRecord = {
@@ -486,6 +530,11 @@ export async function runChild(options: RunChildOptions): Promise<ChildRunRecord
     ...(meterLine === undefined ? {} : { meterLine }),
     ...(prices === undefined ? {} : { prices }),
     transcriptPath: result.transcriptPath,
+    ...(workspaceSummary?.patchPath === undefined ? {} : { patchPath: workspaceSummary.patchPath }),
+    ...(workspaceSummary?.preservedWorktreePath === undefined
+      ? {}
+      : { preservedWorktreePath: workspaceSummary.preservedWorktreePath }),
+    ...(workspaceSummary === undefined ? {} : { changedFiles: workspaceSummary.changedFiles }),
   };
   emit(record.status, record.status, record);
   return record;
@@ -517,6 +566,7 @@ export interface ExecuteSubagentOptions {
   readonly policy?: SubzeroPolicy;
   readonly maxTurns?: number;
   readonly maxCostUsd?: number;
+  readonly maxDurationS?: TimeoutSeconds;
   readonly signal?: AbortSignal;
   readonly onUpdate?: (output: SubagentRunOutput) => void;
 }
@@ -524,6 +574,7 @@ export interface ExecuteSubagentOptions {
 export async function executeSubagent(options: ExecuteSubagentOptions): Promise<SubagentRunOutput> {
   const { request } = options;
   const sessionsRoot = options.sessionsRoot ?? defaultSessionsRoot();
+  pruneStaleSessions(sessionsRoot);
   const startedAt = performance.now();
   const tasks = request.mode === "single" ? [request.task] : request.tasks;
   const progress: ChildProgress[] = tasks.map((task) => ({
@@ -571,6 +622,7 @@ export async function executeSubagent(options: ExecuteSubagentOptions): Promise<
       policy: options.policy,
       maxTurns: options.maxTurns,
       maxCostUsd: options.maxCostUsd,
+      maxDurationS: options.maxDurationS,
       signal: options.signal,
       onProgress: (update) => {
         progress[index] = update;
@@ -589,6 +641,9 @@ export async function executeSubagent(options: ExecuteSubagentOptions): Promise<
       ...(record.meterLine === undefined ? {} : { meterLine: record.meterLine }),
       handoff: formatChildHandoffBody(record),
       usage: record.usage,
+      ...(record.patchPath === undefined ? {} : { patchPath: record.patchPath }),
+      ...(record.preservedWorktreePath === undefined ? {} : { preservedWorktreePath: record.preservedWorktreePath }),
+      ...(record.changedFiles === undefined ? {} : { changedFiles: record.changedFiles }),
     };
     emitUpdate();
     return record;

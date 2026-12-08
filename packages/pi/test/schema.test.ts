@@ -66,6 +66,90 @@ describe("parseSubagentRequest", () => {
     });
   });
 
+  it("parses maxDurationS and isolation in single mode", () => {
+    const request = parseSubagentRequest(
+      {
+        description: "Isolated fix",
+        prompt: "Fix in a worktree.",
+        maxDurationS: 120,
+        isolation: "worktree",
+      },
+      { defaultCwd },
+    );
+
+    expect(request).toEqual({
+      mode: "single",
+      task: {
+        description: "Isolated fix",
+        prompt: "Fix in a worktree.",
+        cwd: defaultCwd,
+        maxDurationS: 120,
+        isolation: "worktree",
+      },
+    });
+  });
+
+  it("inherits top-level maxDurationS and isolation in parallel mode with per-task overrides", () => {
+    const request = parseSubagentRequest(
+      {
+        maxDurationS: 300,
+        isolation: "worktree",
+        tasks: [
+          { description: "Inherit", prompt: "A" },
+          { description: "Override", prompt: "B", maxDurationS: 30, isolation: "shared" },
+        ],
+      },
+      { defaultCwd },
+    );
+
+    expect(request.mode).toBe("parallel");
+    if (request.mode !== "parallel") {
+      throw new Error("expected parallel request");
+    }
+    expect(request.tasks[0]).toMatchObject({ maxDurationS: 300, isolation: "worktree" });
+    expect(request.tasks[1]).toMatchObject({ maxDurationS: 30, isolation: "shared" });
+  });
+
+  it("rejects out-of-range maxDurationS and unknown isolation modes", () => {
+    for (const maxDurationS of [0, 86401, 1.5]) {
+      expect(() =>
+        parseSubagentRequest({ description: "bad", prompt: "work", maxDurationS }, { defaultCwd }),
+      ).toThrow(SubagentParamsError);
+      expect(() =>
+        parseSubagentRequest(
+          { tasks: [{ description: "bad", prompt: "work", maxDurationS }] },
+          { defaultCwd },
+        ),
+      ).toThrow(SubagentParamsError);
+    }
+    expect(() =>
+      parseSubagentRequest({ description: "bad", prompt: "work", isolation: "container" }, { defaultCwd }),
+    ).toThrow(SubagentParamsError);
+  });
+
+  it("accepts max_duration_s as an alias and rejects supplying both duration keys", () => {
+    const single = parseSubagentRequest(
+      { description: "Alias", prompt: "Work", max_duration_s: 45 },
+      { defaultCwd },
+    );
+    if (single.mode !== "single") {
+      throw new Error("expected single request");
+    }
+    expect(single.task.maxDurationS).toBe(45);
+    expect(() =>
+      parseSubagentRequest(
+        { description: "Both", prompt: "Work", maxDurationS: 30, max_duration_s: 45 },
+        { defaultCwd },
+      ),
+    ).toThrow(SubagentParamsError);
+    expect(() =>
+      parseSubagentRequest(
+        { tasks: [{ description: "Both", prompt: "Work", maxDurationS: 30, max_duration_s: 45 }] },
+        { defaultCwd },
+      ),
+    ).toThrow(SubagentParamsError);
+  });
+
   it("rejects supplying both prompt and tasks", () => {
     expect(() =>
       parseSubagentRequest(

@@ -46,7 +46,7 @@ const TERMINAL_SEQUENCE_PATTERN =
   /\u001b\][^\u0007\u001b]*(?:\u0007|\u001b\\|$)|\u009d[^\u0007\u009c\u001b]*(?:\u0007|\u009c|\u001b\\|$)|\u001b[P^_X][^\u001b]*(?:\u001b\\|$)|(?:\u001b\[|\u009b)[0-?]*[ -/]*[@-~]|\u001b[ -/]*[@-~]|[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g;
 
 const PARALLEL_HEADER_PATTERN =
-  /^### \[[^\]\n]+\] (?:completed|aborted|max_turns|max_cost|refusal|error|bypassed_policy) \([^\n)]*\)[ \t]*$/gm;
+  /^### \[[^\]\n]+\] (?:completed|aborted|max_turns|max_cost|max_duration|refusal|error|bypassed_policy) \([^\n)]*\)[ \t]*$/gm;
 
 export function sanitizeTerminalText(raw: string): string {
   return raw.replace(TERMINAL_SEQUENCE_PATTERN, "");
@@ -138,6 +138,7 @@ function statusGlyph(state: ChildProgressState, theme: Theme): string {
     case "aborted":
     case "max_turns":
     case "max_cost":
+    case "max_duration":
     case "refusal":
     case "error":
     case "bypassed_policy":
@@ -159,6 +160,7 @@ function stateBadge(state: ChildProgressState, theme: Theme): string {
     case "aborted":
     case "max_turns":
     case "max_cost":
+    case "max_duration":
     case "refusal":
     case "error":
     case "bypassed_policy":

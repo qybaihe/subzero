@@ -1,4 +1,4 @@
-import { emptyUsage, type ModelPrices, type SubzeroPolicy, type TokenUsage } from "@subzero/core";
+import { emptyUsage, type ModelPrices, type SubzeroPolicy, type TimeoutSeconds, type TokenUsage } from "@subzero/core";
 import type { Usage } from "@earendil-works/pi-ai";
 import type { ExtensionAPI, ExtensionContext, ToolDefinition } from "@earendil-works/pi-coding-agent";
 import {
@@ -21,7 +21,8 @@ export const TOOL_NAME_FLAG = "subzero-tool-name";
 export const SUBAGENT_TOOL_DESCRIPTION = [
   "Delegate one or more bounded tasks to Subzero's zero-bloat subagent engine with isolated context windows.",
   "Each child runs unattended on a single bash(command, timeout_s, description) tool with self-pruning transcript.json memory and a live [harness] usage meter.",
-  "Use single mode ({ description, prompt, name?, cwd?, model?, thinking? }) or parallel mode ({ tasks: [...] }, up to 8 tasks, max 4 concurrent).",
+  "Use single mode ({ description, prompt, name?, cwd?, model?, thinking?, maxDurationS?, isolation? }) or parallel mode ({ tasks: [...], maxDurationS?, isolation? }, up to 8 tasks, max 4 concurrent).",
+  'Set isolation: "worktree" for parallel code edits so each child works in a detached git worktree and returns a patch path.',
   "The child has no interactive user: give complete instructions and expect a concise handoff with files produced and verification results.",
 ].join(" ");
 
@@ -32,6 +33,7 @@ export interface SubzeroPiOptions {
   readonly policy?: SubzeroPolicy;
   readonly maxTurns?: number;
   readonly maxCostUsd?: number;
+  readonly maxDurationS?: TimeoutSeconds;
 }
 
 export function toPiUsage(usage: TokenUsage, prices?: ModelPrices): Usage {
@@ -153,6 +155,7 @@ export function createSubzeroExtension(options: SubzeroPiOptions = {}): (pi: Ext
             ...(options.policy === undefined ? {} : { policy: options.policy }),
             ...(options.maxTurns === undefined ? {} : { maxTurns: options.maxTurns }),
             ...(options.maxCostUsd === undefined ? {} : { maxCostUsd: options.maxCostUsd }),
+            ...(options.maxDurationS === undefined ? {} : { maxDurationS: options.maxDurationS }),
             ...(signal === undefined ? {} : { signal }),
             onUpdate: (partial) => {
               onUpdate?.({

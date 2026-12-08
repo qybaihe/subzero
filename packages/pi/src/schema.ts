@@ -1,4 +1,5 @@
 import { resolve } from "node:path";
+import { isTimeoutSeconds, type IsolationMode, type TimeoutSeconds } from "@subzero/core";
 import { Type } from "typebox";
 import { z } from "zod";
 
@@ -9,14 +10,35 @@ export const MAX_CONCURRENCY = 4;
 export const ThinkingLevelSchema = z.enum(["off", "minimal", "low", "medium", "high", "xhigh", "max"]);
 export type ThinkingLevel = z.infer<typeof ThinkingLevelSchema>;
 
-export const SubagentTaskSchema = z.object({
-  description: z.string().trim().min(1),
-  prompt: z.string().trim().min(1),
-  name: z.string().trim().min(1).optional(),
-  cwd: z.string().trim().min(1).optional(),
-  model: z.string().trim().min(1).optional(),
-  thinking: ThinkingLevelSchema.optional(),
-});
+export const IsolationModeSchema = z.enum(["shared", "worktree"]);
+export const MaxDurationSecondsSchema = z
+  .number()
+  .int()
+  .min(1)
+  .max(86400)
+  .refine(isTimeoutSeconds, "maxDurationS must be an integer between 1 and 86400 seconds");
+
+export const SubagentTaskSchema = z
+  .object({
+    description: z.string().trim().min(1),
+    prompt: z.string().trim().min(1),
+    name: z.string().trim().min(1).optional(),
+    cwd: z.string().trim().min(1).optional(),
+    model: z.string().trim().min(1).optional(),
+    thinking: ThinkingLevelSchema.optional(),
+    maxDurationS: MaxDurationSecondsSchema.optional(),
+    max_duration_s: MaxDurationSecondsSchema.optional(),
+    isolation: IsolationModeSchema.optional(),
+  })
+  .superRefine((value, ctx) => {
+    if (value.maxDurationS !== undefined && value.max_duration_s !== undefined) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["maxDurationS"],
+        message: 'Provide either "maxDurationS" or "max_duration_s", not both.',
+      });
+    }
+  });
 
 export const SubagentParamsSchema = z
   .object({
@@ -26,9 +48,19 @@ export const SubagentParamsSchema = z
     cwd: z.string().trim().min(1).optional(),
     model: z.string().trim().min(1).optional(),
     thinking: ThinkingLevelSchema.optional(),
+    maxDurationS: MaxDurationSecondsSchema.optional(),
+    max_duration_s: MaxDurationSecondsSchema.optional(),
+    isolation: IsolationModeSchema.optional(),
     tasks: z.array(SubagentTaskSchema).min(1).max(MAX_PARALLEL_TASKS).optional(),
   })
   .superRefine((value, ctx) => {
+    if (value.maxDurationS !== undefined && value.max_duration_s !== undefined) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["maxDurationS"],
+        message: 'Provide either "maxDurationS" or "max_duration_s", not both.',
+      });
+    }
     const hasPrompt = value.prompt !== undefined;
     const hasTasks = value.tasks !== undefined;
     if (hasPrompt === hasTasks) {
@@ -56,6 +88,8 @@ export interface DelegatedTask {
   readonly cwd: string;
   readonly model?: string;
   readonly thinking?: ThinkingLevel;
+  readonly maxDurationS?: TimeoutSeconds;
+  readonly isolation?: IsolationMode;
 }
 
 export type SubagentRequest =
@@ -80,8 +114,16 @@ function formatZodError(error: z.ZodError): string {
 
 function resolveTask(
   input: SubagentTaskInput,
-  defaults: { cwd: string; model?: string; thinking?: ThinkingLevel },
+  defaults: {
+    cwd: string;
+    model?: string;
+    thinking?: ThinkingLevel;
+    maxDurationS?: TimeoutSeconds;
+    isolation?: IsolationMode;
+  },
 ): DelegatedTask {
+  const maxDurationS = input.maxDurationS ?? input.max_duration_s ?? defaults.maxDurationS;
+  const isolation = input.isolation ?? defaults.isolation;
   return {
     description: input.description,
     prompt: input.prompt,
@@ -89,6 +131,8 @@ function resolveTask(
     cwd: resolve(defaults.cwd, input.cwd ?? "."),
     ...(input.model ?? defaults.model ? { model: input.model ?? defaults.model } : {}),
     ...(input.thinking ?? defaults.thinking ? { thinking: input.thinking ?? defaults.thinking } : {}),
+    ...(maxDurationS === undefined ? {} : { maxDurationS }),
+    ...(isolation === undefined ? {} : { isolation }),
   };
 }
 
@@ -104,6 +148,8 @@ export function parseSubagentRequest(raw: unknown, options: { defaultCwd: string
       cwd: resolve(options.defaultCwd, data.cwd ?? "."),
       model: data.model,
       thinking: data.thinking,
+      maxDurationS: data.maxDurationS ?? data.max_duration_s,
+      isolation: data.isolation,
     };
     const [first, ...rest] = data.tasks.map((task) => resolveTask(task, defaults));
     if (first === undefined) {
@@ -125,6 +171,8 @@ export function parseSubagentRequest(raw: unknown, options: { defaultCwd: string
         cwd: data.cwd,
         model: data.model,
         thinking: data.thinking,
+        maxDurationS: data.maxDurationS ?? data.max_duration_s,
+        isolation: data.isolation,
       },
       { cwd: options.defaultCwd },
     ),
@@ -144,6 +192,20 @@ const ThinkingLevelType = Type.Union(
   { description: "Reasoning effort for the child model (default: inherit the parent session)." },
 );
 
+const MaxDurationSType = Type.Optional(
+  Type.Integer({
+    minimum: 1,
+    maximum: 86400,
+    description: "Maximum wall-clock seconds for the child run (1 to 86400).",
+  }),
+);
+
+const IsolationModeType = Type.Optional(
+  Type.Union([Type.Literal("shared"), Type.Literal("worktree")], {
+    description: 'Workspace isolation mode (default: "shared"; "worktree" uses a detached git worktree and returns a patch).',
+  }),
+);
+
 const SubagentTaskType = Type.Object({
   description: Type.String({ minLength: 1, description: "Short human-readable summary of this delegated task." }),
   prompt: Type.String({
@@ -161,6 +223,8 @@ const SubagentTaskType = Type.Object({
     }),
   ),
   thinking: Type.Optional(ThinkingLevelType),
+  maxDurationS: MaxDurationSType,
+  isolation: IsolationModeType,
 });
 
 export const SubagentToolParameters = Type.Object({
@@ -184,6 +248,8 @@ export const SubagentToolParameters = Type.Object({
     }),
   ),
   thinking: Type.Optional(ThinkingLevelType),
+  maxDurationS: MaxDurationSType,
+  isolation: IsolationModeType,
   tasks: Type.Optional(
     Type.Array(SubagentTaskType, {
       minItems: 1,

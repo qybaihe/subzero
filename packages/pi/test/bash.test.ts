@@ -60,6 +60,68 @@ describe("createPiBashExecutor", () => {
     }
   });
 
+  it("scrubs API keys and database URLs from child bash environment by default", async () => {
+    const cwd = setup();
+    const execBash = createPiBashExecutor({
+      cwd,
+      env: {
+        PATH: process.env.PATH ?? "",
+        OPENAI_API_KEY: "sk-openai-secret",
+        ANTHROPIC_API_KEY: "sk-anthropic-secret",
+        DATABASE_URL: "postgres://user:pass@localhost/db",
+        SESSION_TOKEN: "tok-secret",
+        SAFE_VALUE: "visible",
+      },
+    });
+    const result = await execBash({
+      command: 'printf "%s|%s|%s|%s|%s" "${OPENAI_API_KEY:-unset}" "${ANTHROPIC_API_KEY:-unset}" "${DATABASE_URL:-unset}" "${SESSION_TOKEN:-unset}" "${SAFE_VALUE:-unset}"',
+      timeoutS: seconds(5),
+      signal: new AbortController().signal,
+    });
+    expect(result).toEqual({ type: "exited", output: "unset|unset|unset|unset|visible", exitCode: 0 });
+  });
+
+  it("preserves secrets when SUBZERO_BASH_INHERIT_SECRETS=1 or allowSecrets is true", async () => {
+    const cwd = setup();
+    const env = {
+      PATH: process.env.PATH ?? "",
+      OPENAI_API_KEY: "sk-openai-secret",
+      DATABASE_URL: "postgres://user:pass@localhost/db",
+      SUBZERO_BASH_INHERIT_SECRETS: "1",
+    };
+    const viaFlag = createPiBashExecutor({ cwd, env });
+    const flagResult = await viaFlag({
+      command: 'printf "%s|%s" "$OPENAI_API_KEY" "$DATABASE_URL"',
+      timeoutS: seconds(5),
+      signal: new AbortController().signal,
+    });
+    expect(flagResult).toEqual({
+      type: "exited",
+      output: "sk-openai-secret|postgres://user:pass@localhost/db",
+      exitCode: 0,
+    });
+
+    const viaOption = createPiBashExecutor({
+      cwd,
+      allowSecrets: true,
+      env: { PATH: process.env.PATH ?? "", OPENAI_API_KEY: "sk-option" },
+    });
+    const optionResult = await viaOption({
+      command: 'printf "%s" "$OPENAI_API_KEY"',
+      timeoutS: seconds(5),
+      signal: new AbortController().signal,
+    });
+    expect(optionResult).toEqual({ type: "exited", output: "sk-option", exitCode: 0 });
+
+    const explicitDeny = createPiBashExecutor({ cwd, allowSecrets: false, env });
+    const deniedResult = await explicitDeny({
+      command: 'printf "%s" "${OPENAI_API_KEY:-unset}"',
+      timeoutS: seconds(5),
+      signal: new AbortController().signal,
+    });
+    expect(deniedResult).toEqual({ type: "exited", output: "unset", exitCode: 0 });
+  });
+
   it("kills the whole process group on timeout and reports timed_out", async () => {
     const cwd = setup();
     const execBash = createPiBashExecutor({ cwd });

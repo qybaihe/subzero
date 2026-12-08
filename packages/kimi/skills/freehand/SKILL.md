@@ -32,7 +32,9 @@ Call the tool directly (do not wrap it in `Agent` or `AgentSwarm`):
   - Exact file paths, symbols, and constraints it must respect.
   - Verification commands it must run and what output proves success.
   - What to put in the final handoff report.
-- Optional budgets: `max_turns` (integer) and `max_cost_usd` (number) stop runaway loops; `model` overrides the default subagent model.
+- Parallel batching: pass `tasks` (1-8 items with optional `name`, `task`, `workdir`, `model`, `isolation`) instead of `task` to run independent subagents in parallel, bounded by `SUBZERO_MAX_CONCURRENCY` (default 4). Do not pass both `task` and `tasks`.
+- Isolation: `isolation: "worktree"` runs the child in a detached git worktree under the session directory and returns `worktree_changed_files`, `patch: <changes.patch>`, and `worktree: <preservedWorktreePath>` when files changed.
+- Optional budgets: `max_turns` (integer), `max_cost_usd` (number), and `max_duration_s` (integer seconds, 1-86400) stop runaway loops; `model` overrides the default subagent model.
 
 ## What the subagent gets
 

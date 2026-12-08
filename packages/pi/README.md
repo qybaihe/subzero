@@ -58,7 +58,7 @@ Total: $0.0058 · in 3.6k (cached 500) · out 174 · 3 turns · 2.4s
 
 - `✓` (success green): `completed`.
 - `…` (warning yellow): `pending` or `running`, with live activity such as `turn N`, the latest bash command (`$ <description>`), `exit <code>`, or context-edit events.
-- `✗` (error red): `error`, `aborted`, `max_turns`, `max_cost`, `refusal`, or `bypassed_policy`.
+- `✗` (error red): `error`, `aborted`, `max_turns`, `max_cost`, `max_duration`, `refusal`, or `bypassed_policy`.
 - Per-child token and cost stats are parsed from the child's latest `[harness]` meter line.
 - The dim `Total: $X.XXXX · in … (cached …) · out … · N turns · Xs` footer aggregates `details.usage`, and sums live meter lines while children are still running.
 
@@ -84,7 +84,9 @@ Single mode takes one task.
   "name": "core-fixer",
   "cwd": "packages/core",
   "model": "anthropic/claude-opus-5-5",
-  "thinking": "high"
+  "thinking": "high",
+  "maxDurationS": 600,
+  "isolation": "worktree"
 }
 ```
 
@@ -94,6 +96,8 @@ Parallel mode takes 1 to 8 tasks in `tasks`. At most 4 children run at once.
 {
   "cwd": "packages",
   "model": "openai/gpt-6-astra",
+  "isolation": "worktree",
+  "maxDurationS": 900,
   "tasks": [
     { "description": "Audit core", "prompt": "Review packages/core for bugs and report findings." },
     { "description": "Audit pi", "prompt": "Review packages/pi for bugs and report findings.", "cwd": "pi" }
@@ -101,7 +105,7 @@ Parallel mode takes 1 to 8 tasks in `tasks`. At most 4 children run at once.
 }
 ```
 
-Top-level `cwd`, `model`, and `thinking` in parallel mode act as defaults for tasks that omit them. A task-level value overrides the top-level value.
+Top-level `cwd`, `model`, `thinking`, `maxDurationS`, and `isolation` in parallel mode act as defaults for tasks that omit them. A task-level value overrides the top-level value.
 
 - `description` (string): Short human-readable summary. Required in single mode.
 - `prompt` (string): Complete task instructions. Mutually exclusive with `tasks`.
@@ -110,6 +114,12 @@ Top-level `cwd`, `model`, and `thinking` in parallel mode act as defaults for ta
 - `cwd` (string, optional): Working directory for the child and its bash commands. Defaults to the session working directory.
 - `model` (string, optional): Bare model id or `provider/id`, optionally followed by `:<thinking>`. Defaults to the parent session model.
 - `thinking` (string, optional): One of `off`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max`. Defaults to the parent session thinking level.
+- `maxDurationS` (integer, optional, alias `max_duration_s`): Maximum wall-clock seconds for the child run (`1` to `86400`). Bash `timeout_s` is clamped to the remaining budget and the child stops with `max_duration` when the budget is exhausted. Can also be set for all children via `createSubzeroExtension({ maxDurationS })`.
+- `isolation` (string, optional): `"shared"` (default) or `"worktree"`. In `"worktree"` mode the child runs in a detached git worktree under its session directory. Dirty worktrees are preserved and the handoff includes `Worktree: <path>`, `Patch: <sessionDir>/changes.patch`, and `Changed files: ...` so the parent agent can inspect the worktree or `git apply` the patch without parallel workers overwriting each other. Clean worktrees are removed automatically.
+
+## Scheduling policy
+
+By default `@subzero/pi` uses `{ mode: "auto" }`. Frontier models and unrecognized model IDs run normally; known lower-tier models are skipped with `bypassed_policy` and the handoff explains how to opt in. Configure `policy: { mode: "always" }` (or `policy: { mode: "never" }`) in `createSubzeroExtension`, or set `SUBZERO_POLICY=always|never|auto` in the environment. An explicit `options.policy` takes precedence over `SUBZERO_POLICY`.
 
 ## Change the tool name
 
@@ -143,7 +153,8 @@ This avoids spawning a second `pi` process per turn or writing temporary bridge 
 - On timeout or abort, the executor kills the whole process group. On macOS it sends `SIGSTOP` before `SIGKILL` so a dying shell cannot start the next command in a list.
 - After the shell exits, the executor waits up to 100 ms of stdio idle time so detached grandchildren that inherited pipes do not hang the tool call.
 - Output is capped at 4 MiB in memory, stripped of ANSI control sequences, and truncated by `@subzero/core` with full output saved under the child's `log/outputs/` directory.
-- Each child gets a UUID directory at `~/.pi/agent/subzero/sessions/<childId>/`. Parallel children never share a `transcript.json`.
+- Secret environment variables (`*_KEY`, `*_SECRET`, `*_TOKEN`, `*_PASSWORD`, `*_CREDENTIAL`, `*_AUTH`, `DATABASE_URL`, `REDIS_URL`, `AMQP_URL`, `MONGODB_URI`, `PGPASSWORD`) are scrubbed from child bash processes by default. Set `SUBZERO_BASH_INHERIT_SECRETS=1` (or pass `allowSecrets: true` to `createPiBashExecutor`) to opt in to passing secrets through.
+- Each child gets a UUID directory at `~/.pi/agent/subzero/sessions/<childId>/`. Parallel children never share a `transcript.json`. Session directories older than 7 days are pruned automatically at the start of each `subagent` call.
 
 ## Usage and cost reporting
 

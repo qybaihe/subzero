@@ -5,19 +5,19 @@
 <h1 align="center">Subzero</h1>
 
 <p align="center">
-  <strong>Calm above the surface. Zero-bloat subagents below.</strong><br />
-  Minimal single-shell subagents for DeepSeek Harness, Pi, Kimi Code, and OpenAI Codex, powered by one shared TypeScript core.
+  <strong>Interactive main agent. Minimal single-shell subagents.</strong><br />
+  Drop-in FreeHand subagent engine for DeepSeek Harness, Pi, Kimi Code, OpenAI Codex, and any MCP client, built on one TypeScript core.
 </p>
 
 <p align="center">
-  <strong>94.4% pass rate · 83% fewer input tokens · 58% lower cost</strong><br />
-  <sub>Measured on Kimi K3.1 Pro across 36 real subagent runs. <a href="#-benchmarks">See benchmarks ↓</a></sub>
+  <strong>94.4% pass rate · 83% fewer input tokens · 58% lower cost · 3.6 model calls/task</strong><br />
+  <sub>Measured on Kimi K3.1 Pro across 36 real subagent runs in DeepSeek Harness. <a href="#benchmarks">See benchmarks</a></sub>
 </p>
 
 <p align="center">
   <a href="https://github.com/qybaihe/subzero/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/qybaihe/subzero/ci.yml?branch=main&style=for-the-badge&label=CI" /></a>
-  <a href="#-one-line-install--start"><img alt="Hosts" src="https://img.shields.io/badge/Hosts-DSH_·_Pi_·_Kimi_·_Codex-0ea5e9?style=for-the-badge" /></a>
-  <a href="#-benchmarks"><img alt="Measured" src="https://img.shields.io/badge/Kimi_K3.1_Pro--83%25_Input_Tokens-2563eb?style=for-the-badge" /></a>
+  <a href="#quick-start"><img alt="Hosts" src="https://img.shields.io/badge/Hosts-DSH_·_Pi_·_Kimi_·_Codex_·_MCP-0ea5e9?style=for-the-badge" /></a>
+  <a href="#benchmarks"><img alt="Measured" src="https://img.shields.io/badge/Kimi_K3.1_Pro--83%25_Input_Tokens-2563eb?style=for-the-badge" /></a>
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/License-MIT-38bdf8?style=for-the-badge" /></a>
 </p>
 
@@ -32,38 +32,52 @@
   <img src="docs/assets/subzero-banner.svg" alt="Subzero banner" width="100%" />
 </p>
 
-**Subzero** splits your coding agent at the waterline. Above the surface, your main agent keeps its full tools, questions, and approvals. Below the surface, delegated subagents run unattended on a single sandboxed shell, prune their own `transcript.json`, and report a live `[harness]` usage meter every turn, all on one shared TypeScript core (`@subzero/core`).
+## Why Subzero
 
-- **Main agent stays interactive.** Nothing changes in your normal conversation.
-- **Subagents get one tool.** `bash(command, timeout_s, description)` with model-chosen timeouts.
-- **Subagents edit their own context.** Each child prunes `transcript.json` with shell commands.
-- **Every turn shows a meter.** `[harness] turn N | context C | total in I (cached K) out O | $D | M min elapsed`.
-- **Host sandbox stays on.** DSH `ctx.shell` and Codex Seatbelt/Landlock are inherited.
+Coding agents send 30+ tool schemas, confirmation prompts, and planning rules on every turn. That design fits a main session where a human steers each step. When the main agent delegates a bounded task to an unattended subagent, those extra tools and prompts pay ~6,500 static tokens per turn and push the model toward fragmented single-file tool calls.
 
-> [!NOTE]
-> Subzero works best with frontier models. On smaller models, the default `auto` policy keeps your host's native subagent.
+Subzero keeps your main agent unchanged and runs delegated subagents on `@subzero/core`:
+
+- **~217-word prompt + 1 tool (`~520` static tokens).** Each child receives only `bash(command, timeout_s, description)` with model-chosen timeouts (`1` to `86400` seconds, default `120`).
+- **Self-edited working memory.** Each child owns an isolated `transcript.json` outside your repo and trims noisy build or test logs with shell commands, including mid-turn synchronization across multi-call turns. Invalid JSON or broken tool-call pairs are rejected locally; provider HTTP 400 errors roll back to `transcript.last_good.json`.
+- **Parallel fan-out and Git worktree isolation.** Pi and MCP support parallel `tasks` batches (up to 8 tasks, bounded by a concurrency semaphore) with optional `isolation: "worktree"` so concurrent writers edit detached worktrees and export `changes.patch` without stepping on each other.
+- **Per-turn cost, turn, and wall-clock budgets.** Every turn appends `[harness] turn N | context C | total in I (cached K) out O | $D | M min elapsed`, backed by `max_turns`, `max_cost_usd`, and `max_duration_s` hard caps.
+- **Host sandboxes and secret scrubbing.** DeepSeek Harness children inherit `ctx.shell` and `ctx.sandboxPolicy`; Codex children execute inside `codex sandbox --permission-profile :workspace`; Pi, MCP, Kimi, and Codex scrub API keys and connection strings from child shell environments by default.
+- **Capability-aware routing (`auto` policy).** Frontier models run on Subzero; lower-tier models route back to the host's native subagent.
 
 ---
 
-## 🚀 One-line install & start
+## Host support at a glance
 
-Requires Node.js `>=22.19.0`. Pick your coding agent below.
+| Host / Package | Model-facing tool | Parallelism & isolation | Sandbox & secrets | Lower-tier fallback (`auto`) |
+| :--- | :--- | :--- | :--- | :--- |
+| **DeepSeek Harness** ([`@subzero/dsh`](packages/dsh/README.md)) | `subagent_freehand` (or override `subagent`) | Host-managed | Inherits `ctx.shell` + `ctx.sandboxPolicy` | Automatic fallback to native `spawn` |
+| **Pi** ([`@subzero/pi`](packages/pi/README.md)) | `subagent` (`freehand_subagent` on conflict) | `tasks` array (up to 8, 4 concurrent) + `isolation: "worktree"` | Secret-scrubbed env + process-group kill | Configurable via `policy` / `SUBZERO_POLICY` |
+| **Kimi Code** ([`@subzero/kimi`](packages/kimi/README.md)) | `mcp__subzero__delegate` (`Agent` rerouted) | `tasks` array + process semaphore + `isolation: "worktree"` | Secret-scrubbed env + process-group kill | `PreToolUse` capability filter + native `Agent` |
+| **OpenAI Codex** ([`@subzero/codex`](packages/codex/README.md)) | `mcp__subzero__delegate` | `tasks` array + process semaphore + `isolation: "worktree"` | `codex sandbox :workspace` + secret-scrubbed env | Returns bypass notice to use `spawn_agent` |
+| **Any MCP Client** ([`@subzero/mcp`](packages/mcp/README.md)) | `delegate` (stdio + `notifications/progress`) | `tasks` array + process semaphore + `isolation: "worktree"` | Secret-scrubbed env + process-group kill | Actionable bypass error (`SUBZERO_POLICY=always` overrides) |
+
+---
+
+## Quick start
+
+Requires Node.js `>=22.19.0`. Pick your host below.
 
 ### DeepSeek Harness
 
-**Desktop / Web app:** open **Plugins → Add plugin**, paste this URL, and click **Install**:
+In the Desktop or Web app, open **Plugins -> Add plugin**, paste this URL, and click **Install**:
 
 ```text
 https://github.com/qybaihe/subzero/releases/latest/download/subzero-dsh.tgz
 ```
 
-**Or one-line CLI install:**
+Or install from the CLI:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/qybaihe/subzero/main/scripts/install.sh | bash -s -- dsh
 ```
 
-**Start:** open DeepSeek Harness (or run `dsh web`), start a **new session**, and ask the agent to delegate a task to `subagent_freehand`.
+Start a **new session** and ask the agent to delegate a task with `subagent_freehand` (see [`packages/dsh`](packages/dsh/README.md) to make Subzero back the default `subagent` tool).
 
 ### Pi
 
@@ -71,7 +85,7 @@ curl -fsSL https://raw.githubusercontent.com/qybaihe/subzero/main/scripts/instal
 curl -fsSL https://raw.githubusercontent.com/qybaihe/subzero/main/scripts/install.sh | bash -s -- pi
 ```
 
-**Start:** run `pi`. Ask it to use `subagent` for a task, and press `Ctrl+O` in the TUI to expand the subagent card.
+Run `pi` and ask it to delegate a single task or a parallel batch (`tasks`, optionally with `isolation: "worktree"`) using `subagent`. Press `Ctrl+O` in the TUI to expand live per-child progress, prompts, Markdown handoffs, and `[harness]` meters.
 
 ### Kimi Code
 
@@ -79,7 +93,7 @@ curl -fsSL https://raw.githubusercontent.com/qybaihe/subzero/main/scripts/instal
 curl -fsSL https://raw.githubusercontent.com/qybaihe/subzero/main/scripts/install.sh | bash -s -- kimi
 ```
 
-**Start:** run `kimi` (or `/reload` in an open session). Set `SUBZERO_API_KEY` (or `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` / `DEEPSEEK_API_KEY` / `MOONSHOT_API_KEY`) in your environment. Built-in `Agent` calls automatically route to `mcp__subzero__delegate`.
+Export an API key (`SUBZERO_API_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `DEEPSEEK_API_KEY`, or `MOONSHOT_API_KEY`), then run `kimi` (or `/reload` in an open session). The installer enables `--route-agent`, so frontier `Agent` and `AgentSwarm` calls redirect to `mcp__subzero__delegate` while lower-tier models stay on native `Agent`.
 
 ### OpenAI Codex
 
@@ -87,57 +101,76 @@ curl -fsSL https://raw.githubusercontent.com/qybaihe/subzero/main/scripts/instal
 curl -fsSL https://raw.githubusercontent.com/qybaihe/subzero/main/scripts/install.sh | bash -s -- codex
 ```
 
-**Start:** run `codex`, open `/hooks` once, and approve Subzero's `SessionStart` hook. Then ask Codex to delegate a task with `mcp__subzero__delegate`. Your project directory is detected automatically.
+Export `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, or `SUBZERO_API_KEY` (Subzero does not read ChatGPT OAuth tokens from `~/.codex/auth.json`). Run `codex`, open `/hooks` once to trust Subzero's `SessionStart` hook for automatic `workdir` detection, and delegate with `mcp__subzero__delegate`. Set `SUBZERO_REDIRECT_NATIVE=1` to redirect native `spawn_agent` calls.
 
-### Then ask your agent
+### Try a prompt
 
 ```text
-Delegate fixing the failing tests to a subagent. Give it the test command and ask for a handoff listing changed files and test output.
+Delegate fixing the failing tests to a subagent. Give it the exact test command and ask for a handoff listing changed files, verification output, and remaining risks.
 ```
 
 ---
 
-## 🧠 How it works
-
-Subzero separates human interaction from unattended execution at the waterline.
+## Architecture and loop lifecycle
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/subzero-architecture-dark.svg" />
     <source media="(prefers-color-scheme: light)" srcset="docs/assets/subzero-architecture-light.svg" />
-    <img src="docs/assets/subzero-architecture-light.svg" alt="Subzero waterline architecture: interactive main agent above the surface, single-shell Subzero subagent loop below" width="100%" />
+    <img src="docs/assets/subzero-architecture-light.svg" alt="Subzero architecture: interactive main agent above, single-shell Subzero subagent loop below" width="100%" />
   </picture>
 </p>
 
-### Core principles
+Each delegated child runs an isolated state loop inside `@subzero/core`:
 
-1. **Split at the waterline.** Main agents need rich tools, confirmation dialogs, and plans because a human steers them. Delegated subagents receive a bounded brief and run unattended, so human-interaction scaffolding turns into wasted turns and tokens.
-2. **One composable tool (`bash`).** Replacing 30+ specialized tools with `bash(command, timeout_s, description)` drops static prefix overhead from ~6,500 tokens to ~505 tokens and lets frontier models batch inspections, edits, and tests in a single turn with model-chosen timeouts (1 to 86,400 s).
-3. **Model-edited working memory.** Instead of lossy threshold compaction, each subagent owns an isolated `transcript.json` and trims noisy build logs at natural subtask boundaries. Invalid JSON or broken tool-call pairs are rejected locally, and HTTP 400 errors roll back to the last accepted snapshot.
-4. **Live cost awareness and capability routing.** Appending `[harness] turn N | context C | total in I (cached K) out O | $D | M min elapsed` lets the model observe context growth and prune proactively. Lower-tier models still benefit from structured guardrails, so the default `auto` policy routes them back to the host's native subagent.
+1. **Policy check and workspace setup.** `decidePolicy(route, policy)` checks `allowedModels`, `deniedModels`, and built-in capability tiers. Lower-tier models exit immediately with `bypassed_policy` (`0` model calls). When `isolation: "worktree"` is requested, Subzero creates a detached Git worktree for the child and prunes orphan session directories older than 7 days.
+2. **Pre-turn transcript check.** Before calling the model, `FileTranscriptStore` hashes `transcript.json`. If the child edited its own transcript in a previous bash command, Subzero validates JSON schema and `tool_call`/`tool_result` pairing before adopting the edit.
+3. **Resilient model call with rollback safety.** Subzero sends the minimal system prompt, `transcript.json` items, and the single `bash` tool schema, with exponential backoff on transient HTTP `429`/`5xx` errors and SSE idle-stream timeouts. If the provider rejects an unaccepted transcript edit with HTTP `400`, Subzero restores `transcript.last_good.json`, appends an error note, and retries the turn immediately.
+4. **Sandboxed bash execution and output spill.** Tool calls run with model-selected `timeout_s` (clamped to any remaining `maxDurationS` budget). Full stdout/stderr is saved to `<sessionDir>/log/outputs/t001_c1.txt`, while inline output over `40,000` chars is middle-truncated with a pointer to the saved file.
+5. **Mid-turn edit sync and `[harness]` meter.** Subzero syncs `transcript.json` across multi-call turns, appends the `[harness]` usage meter, emits live progress events, enforces `max_turns` / `max_cost_usd` / `max_duration_s`, and exports `changes.patch` if a detached worktree was modified.
 
-| Host | Tool name | What you see |
-| :--- | :--- | :--- |
-| DeepSeek Harness | `subagent_freehand` | Subagent result with final `[harness]` meter |
-| Pi | `subagent` | Native TUI card with live status, cost, and `Ctrl+O` details |
-| Kimi Code | `mcp__subzero__delegate` | `subzero: delegate` tool row (`Agent` calls rerouted) |
-| OpenAI Codex | `mcp__subzero__delegate` | Native MCP call inside `codex sandbox` |
+What the child sees after every turn:
+
+```text
+[harness] turn 4 | context 5,692 / 1,048,576 tokens | total in 11,214 (cached 5,040) out 2,200 | $0.04 | 1.0 min elapsed
+```
 
 ---
 
-## 📊 Benchmarks
+## Configuration reference
 
-### 1. Real metered runs (Kimi K3.1 Pro)
+| Variable / Option | Default | Effect |
+| :--- | :--- | :--- |
+| `SUBZERO_MODEL` | Host / frontier default | Default child model ID (`provider/id` supported in Codex and Pi). |
+| `SUBZERO_PROVIDER` | Auto-inferred | `openai-responses`, `openai-chat`, or `anthropic`. |
+| `SUBZERO_API_BASE` | Provider default | Custom OpenAI-compatible or Anthropic base URL. |
+| `SUBZERO_API_KEY` | Provider key env vars | API key for standalone MCP, Kimi, and Codex servers. |
+| `SUBZERO_POLICY` | `auto` | `auto` (frontier on Subzero, lower-tier bypassed), `always`, or `never`. |
+| `SUBZERO_MAX_CONCURRENCY` | `4` | Max concurrent child runs per MCP server or Pi parallel batch (`1` to `32`). |
+| `SUBZERO_MAX_RETRIES` | `2` | Retries on transient HTTP `408`/`429`/`5xx` and network errors (`0` to `10`). |
+| `SUBZERO_STREAM_IDLE_TIMEOUT_MS` | `300000` | Max idle milliseconds between SSE stream chunks before aborting (`5` min). |
+| `SUBZERO_BASH_INHERIT_SECRETS` | `0` | Set `1` to pass secret env vars (`*_KEY`, `*_TOKEN`, `DATABASE_URL`) into child bash. |
+| `isolation` | `"shared"` | `"shared"` (current `workdir`) or `"worktree"` (detached Git worktree + `changes.patch`). |
+| `max_turns` / `maxTurns` | `1000` | Hard turn cap per child run. |
+| `max_cost_usd` / `maxCostUsd` | Unset | Hard USD spend cap per child run (requires known model pricing). |
+| `max_duration_s` / `maxDurationS` | Unset | Hard wall-clock budget in seconds per child run (`1` to `86400`). |
 
-36 real subagent runs on `kth/kimi-k3.1-pro` (`reasoningEffort: high`) inside DeepSeek Harness `0.2.2-rc.5`: 6 coding/research tasks × 3 alternating rounds × 2 arms. Both arms received byte-identical task prompts. Raw data and scripts live in [`bench/`](bench/README.md).
+---
+
+## Benchmarks
+
+### 1. Controlled end-to-end runs (Kimi K3.1 Pro)
+
+36 real subagent runs on `kth/kimi-k3.1-pro` (`reasoningEffort: high`) inside `dsh --profile headless` (`0.2.2-rc.5`): 6 tasks x 3 alternating rounds x 2 arms. A hook passed byte-identical `prompt.md` files directly to `ctx.subagents.startActivation`, eliminating parent-agent paraphrasing variance. External `verify.mjs` scripts graded the workspace after exit. Reproduction scripts and raw JSONL logs live in [`bench/`](bench/README.md).
 
 | Metric (18 runs per arm) | Native `spawn` | Subzero | Change |
 | :--- | ---: | ---: | ---: |
 | **Verifier pass rate** | 15/18 (83.3%) | **17/18 (94.4%)** | +2 passed runs |
 | **Mean input tokens** (incl. cache) | 122,563 | **21,144** | **-83%** (median -85%) |
+| **Mean uncached input tokens** | 19,075 | **6,920** | **-64%** |
 | **Mean output tokens** | 3,677 | **2,333** | **-37%** |
 | **Mean cost per task** (list prices) | $0.0956 | **$0.0400** | **-58%** |
-| **Mean wall time** | 175.7s | **86.6s** | **-51%** |
+| **Mean wall time** (median p50) | 175.7s (83.4s) | **86.6s (62.8s)** | **-51%** (p50 -25%) |
 | **Mean model calls per task** | 9.3 | **3.6** | **-61%** |
 
 | Task | Native pass | Subzero pass | Native in-tok | Subzero in-tok | Native cost | Subzero cost |
@@ -149,73 +182,88 @@ Subzero separates human interaction from unattended execution at the waterline.
 | `log-triage` | 3/3 | 3/3 | 179,142 | **30,690** | $0.1369 | **$0.0418** |
 | `slow-report` | 3/3 | 3/3 | 29,476 | **2,461** | $0.0245 | **$0.0048** |
 
-### 2. Static prefix overhead (no model calls)
+### 2. Static prefix overhead (zero model calls)
 
-Every turn pays for the system prompt and tool schemas before any task text. This estimate requires zero model calls.
+| Subagent runtime | Tools sent per turn | Static prompt + tool schemas | Approx. tokens |
+| :--- | :---: | :--- | ---: |
+| Native DSH `spawn` | 34 | Audited harness prefix ([source](https://arxiv.org/abs/2612.02442)) | ~6,500 |
+| **Subzero** | **1** (`bash`) | ~217-word prompt + single `bash` schema (~2,080 chars) | **~520** |
 
-| Source | Tools sent each turn | Static prompt + schemas | Approx. tokens |
-| :--- | :---: | :---: | ---: |
-| Native DSH subagent | 34 | Audited harness prefix ([source](https://arxiv.org/abs/2612.02442)) | ~6,500 |
-| **Subzero** | **1** (`bash`) | 208-word prompt (1,268 chars) + 752-char schema = **2,020 chars** | **~505** |
-
-**Limits.** Benchmark 1 covers 6 self-contained tasks on 1 model and 1 host (input-token range: native 24.7k to 263.5k, Subzero 1.4k to 96.7k). The 4 `ledger-report` failures occurred when a subagent's chat summary mentioned proration behavior that its `REPORT.md` file omitted; verifiers were frozen before the run. Benchmark 2 is a character-count estimate at ~4 chars/token, not a tokenizer measurement.
+**Scope and limits.** Benchmark 1 tests 6 self-contained tasks on 1 frontier model and 1 host (input-token spread: native `24.7k` to `263.5k`, Subzero `1.4k` to `96.7k`; wall-time spread includes one `1,388.5s` native `async-worker` outlier, which is why both mean `-51%` and median `-25%` are reported above). All 4 `ledger-report` failures happened when the child stated the `prorateUpgrades=false` behavior in its final chat reply instead of writing the exact phrase into `REPORT.md`. Benchmark 2 divides UTF-8 character count by 4.
 
 ---
 
-## 🔬 Built on FreeHand
+## Research foundation: FreeHand
 
-Subzero's minimal subagent loop is built on the research findings of **FreeHand** by Microsoft Research.
+Subzero builds on **FreeHand** by Microsoft Research:
 
 - **Paper:** [*The Bitter Lesson Comes to Agent Harnesses*](https://arxiv.org/abs/2612.02442) (`arXiv:2612.02442`)
-- **Official repository:** [`microsoft/FreeHand`](https://github.com/microsoft/FreeHand) (MIT License)
+- **Repository:** [`microsoft/FreeHand`](https://github.com/microsoft/FreeHand) (MIT License)
 
-In the FreeHand study across 5 benchmarks and 3 frontier model families, stripping prescriptive prompts, fine-grained tools, and automatic summarizers down to a descriptive ~200-word prompt, a self-timed shell, editable context, and a usage meter improved mean accuracy by **+5.1 pp** at **49% lower cost** on frontier models. On smaller models, the effect reversed and first-party scaffolding scored higher.
-
-Subzero translates those findings into a production TypeScript subagent engine (`@subzero/core`) designed specifically for unattended delegation inside existing coding agents.
+Across 5 benchmarks and 3 frontier model families, FreeHand showed that replacing prescriptive prompts, 30+ specialized tools, and lossy auto-compaction with a ~200-word descriptive prompt, a self-timed shell, editable context, and a usage meter improved frontier accuracy by **+5.1 pp** at **49% lower cost**, while smaller models still scored higher with structured guardrails.
 
 | Dimension | [microsoft/FreeHand](https://github.com/microsoft/FreeHand) | Subzero |
 | :--- | :--- | :--- |
-| **Role** | Standalone single-agent research harness (Python) | Multi-host subagent layer in TypeScript (`@subzero/core`) |
-| **Main agent** | Replaces the entire interactive harness | Keeps your host's main agent untouched; replaces delegated subagents |
-| **Context state** | Single local transcript file | Isolated per-child `transcript.json` with rollback snapshots |
-| **Execution boundary** | Unsandboxed local shell | Inherits host sandboxes (DSH `ctx.shell`, Codex Seatbelt/Landlock) |
-| **Lower-tier models** | Single loop for all models | Default `auto` policy routes smaller models back to the host's native subagent |
+| **Scope** | Standalone single-agent research harness (Python) | Multi-host subagent engine in TypeScript (`@subzero/core`) |
+| **Main agent** | Replaces the entire interactive session | Preserves your host's interactive main agent; replaces delegated subagents |
+| **Working memory** | Single local transcript file | Per-child isolated `transcript.json` with pair validation, multi-call sync, and HTTP 400 rollback |
+| **Parallelism** | Single process | Semaphore-bounded batch scheduling + optional `isolation: "worktree"` patch export |
+| **Execution boundary** | Unsandboxed local shell | Host sandboxes (`ctx.shell`, `codex sandbox :workspace`) + secret env scrubbing |
+| **Smaller models** | Same minimal loop for every model | `auto` policy routes lower-tier models back to native host subagents |
 
 ---
 
-## ❓ FAQ
+## Monorepo packages & development
+
+```bash
+git clone https://github.com/qybaihe/subzero.git
+cd subzero
+pnpm install
+pnpm -r build
+pnpm -r typecheck && pnpm -r test
+```
+
+- [`packages/core`](packages/core/README.md): Zero-host-dependency FreeHand loop, transcript store, semaphore/concurrency pool, Git worktree isolation, session TTL GC, capability policy, and `[harness]` meter.
+- [`packages/dsh`](packages/dsh/README.md): DeepSeek Harness Cordis plugin (`SubagentProvider` + `subagent_freehand`).
+- [`packages/pi`](packages/pi/README.md): Native Pi extension with single/parallel runner (`maxConcurrency: 4`), worktree isolation, and `@earendil-works/pi-tui` cards.
+- [`packages/mcp`](packages/mcp/README.md): Standalone stdio MCP server supporting single and batch `delegate`, transient HTTP retries, SSE idle timeouts, `notifications/progress`, OpenAI Responses/Chat, and Anthropic Messages.
+- [`packages/kimi`](packages/kimi/README.md): Kimi Code plugin bundle, atomic lockfile installer, and capability-aware `PreToolUse` `Agent`/`AgentSwarm` router.
+- [`packages/codex`](packages/codex/README.md): OpenAI Codex plugin wrapping `codex sandbox :workspace` and `SessionStart` PID-ancestry workdir resolution.
+
+---
+
+## FAQ
 
 <details>
-<summary><strong>Does Subzero change my main agent?</strong></summary>
-No. Your main agent keeps its existing tools, prompts, and approval flow. Subzero only handles tasks delegated to a subagent.
+<summary><strong>Does Subzero alter my main interactive agent?</strong></summary>
+No. Your main agent keeps all of its tools, confirmation prompts, and planning workflows. Subzero runs only when a task is delegated to a subagent.
 </details>
 
 <details>
-<summary><strong>Does it work with smaller models?</strong></summary>
-Smaller models often need structured guardrails. The default `auto` policy routes lower-tier models back to the host's native subagent. You can override this with `policy: { mode: "always" }`.
+<summary><strong>What happens when I use a smaller or cheaper model?</strong></summary>
+Under the default <code>auto</code> policy, lower-tier models (such as <code>gpt-5-mini</code>, <code>claude-sonnet-4-5</code>, <code>claude-haiku-4-5</code>, <code>deepseek-chat</code>, or <code>kimi-k2</code>) bypass Subzero so the host can run its native guarded subagent. Set <code>SUBZERO_POLICY=always</code> or <code>policy: { mode: "always" }</code> to force Subzero on every model.
 </details>
 
 <details>
-<summary><strong>Where are transcripts stored?</strong></summary>
-Each subagent writes to its own isolated directory under the host state or system temp directory. Subzero never writes session files into your repository, and sends no telemetry.
+<summary><strong>How do parallel subagents avoid overwriting each other's files?</strong></summary>
+Pass <code>isolation: "worktree"</code> in Pi or MCP/Codex/Kimi delegations. Each child runs inside its own detached Git worktree; clean worktrees are removed automatically on exit, while dirty worktrees export a unified binary-safe patch (<code>changes.patch</code>) and report changed file paths to the parent agent.
 </details>
 
 <details>
-<summary><strong>Can I install from source instead?</strong></summary>
-Yes. Clone the repo, run `pnpm install && pnpm -r build`, and follow the per-host guide in [`packages/dsh`](packages/dsh/README.md), [`packages/pi`](packages/pi/README.md), [`packages/kimi`](packages/kimi/README.md), or [`packages/codex`](packages/codex/README.md).
+<summary><strong>Where are transcripts and tool outputs stored?</strong></summary>
+Each child writes to its own UUID directory under the host state folder (<code>~/.pi/agent/subzero/sessions/</code>) or OS temp directory (<code>os.tmpdir()/subzero-*</code>), with automatic 7-day stale session cleanup. Subzero never writes session files into your project checkout and sends zero telemetry.
 </details>
 
 ---
 
-## 📚 Links & credits
+## Links & credits
 
-- [Benchmark methodology & raw results](bench/README.md)
-- [Contributing guide](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)
+- [Benchmark methodology & raw data](bench/README.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)
 - Research foundation: [microsoft/FreeHand](https://github.com/microsoft/FreeHand) · [*The Bitter Lesson Comes to Agent Harnesses*](https://arxiv.org/abs/2612.02442)
 - More projects by [@qybaihe](https://github.com/qybaihe): [BLA](https://github.com/qybaihe/bla) · [BotArk](https://github.com/qybaihe/botark) · [mu (μ)](https://github.com/qybaihe/mu)
 - Community partner: [LINUX DO](https://linux.do/)
 
-## 📄 License
+## License
 
 [MIT](LICENSE)
 

@@ -34,6 +34,7 @@ The `subzero` row accepts these optional fields (validated by Zod):
 | `defaultTimeoutS` | `120` | Default bash timeout in seconds (1–86400). |
 | `maxTurns` | `1000` | Maximum model turns per child. |
 | `maxCostUsd` | unset | Maximum spend in USD before stopping (`max_cost`). |
+| `maxDurationS` | unset | Maximum wall-clock seconds per child before stopping (`max_duration`, 1 to 86400). |
 | `maxToolOutputChars` | `40000` | Inline bash output cap before middle truncation. |
 | `meter` | `true` | Append the `[harness]` usage line after each turn. |
 | `prices` | unset | Per-1M-token USD rates (`input`, `cachedInput`, `cacheWrite`, `output`). |

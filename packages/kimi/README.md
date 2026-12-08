@@ -140,6 +140,7 @@ Safety rules:
 
 - Only `coder` (or an omitted `subagent_type`, or profiles listed in `fromAgents`) is rerouted. `explore`, `plan`, explicit `subagent_type="freehand"`, and other custom profiles pass through.
 - `Agent` calls with `resume` and `AgentSwarm` calls without new `items` pass through unchanged.
+- Known lower-tier models (such as `deepseek-chat`, `claude-sonnet-4-5`, `claude-haiku-4-5`, `gpt-6-sol`, `gpt-5-mini`, `kimi-k2`, and `gemini-2.5-flash`) pass through to Kimi's native subagent instead of being rerouted into an MCP run that auto policy would bypass. Set `"policy": "always"` in `subzero.json` or `SUBZERO_POLICY=always`, or list the model in `allowedModels`, to reroute them anyway.
 - When `allowedModels` is set, only matching models are rerouted; `deniedModels` always pass through to Kimi's native subagent.
 
 ## MCP timeout configuration (`[mcp] tool_timeout_ms`)
@@ -167,3 +168,5 @@ tool_timeout_ms = 3600000
 ```
 
 The tool returns plain text containing the subagent's final handoff summary, run status, transcript path, and final `[harness]` meter line.
+
+For parallel work, pass `tasks` (1-8 items with `name`, `task`, and optional `workdir`, `model`, `isolation`) instead of `task`. Children share a concurrency semaphore (`SUBZERO_MAX_CONCURRENCY`, default 4). Pass `isolation: "worktree"` to run in a detached git worktree and receive `changes.patch` plus the preserved worktree path, and `max_duration_s` (1-86400) to cap wall-clock time. Transient model API failures retry with exponential backoff (`SUBZERO_MAX_RETRIES`, default 2; `SUBZERO_RETRY_BASE_MS`, default 500), and stalled SSE streams fail after `SUBZERO_STREAM_IDLE_TIMEOUT_MS` (default 300000).

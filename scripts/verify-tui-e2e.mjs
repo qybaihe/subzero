@@ -53,7 +53,7 @@ while time.time() < deadline:
         os.write(fd, b"\\r")
         trusted_at = time.time()
         continue
-    ready = ("interrupt" in text or "Kimi" in text or "commands" in text) and (trusted_at is None or time.time() - trusted_at > 1.5)
+    ready = ("interrupt" in text or "Kimi" in text or "commands" in text or "Pi can explain" in text or "0.0%/" in text) and (trusted_at is None or time.time() - trusted_at > 1.5)
     if sent_at is None and time.time() - t0 > 4.0 and ready:
         for ch in prompt:
             os.write(fd, ch.encode("utf-8"))

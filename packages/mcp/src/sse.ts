@@ -1,3 +1,5 @@
+import { ModelCallError } from "@subzero/core";
+
 export interface SseEvent {
   readonly event?: string;
   readonly data: string;
@@ -35,21 +37,60 @@ function parseSseBlock(block: string): SseEvent | undefined {
 export async function* parseSseStream(
   body: ReadableStream<Uint8Array>,
   signal?: AbortSignal,
+  idleTimeoutMs?: number,
 ): AsyncGenerator<SseEvent> {
   const reader = body.getReader();
   const decoder = new TextDecoder();
   let buffer = "";
+  let idleTimer: ReturnType<typeof setTimeout> | undefined;
+  let idleError: ModelCallError | undefined;
+  const clearIdleTimer = (): void => {
+    if (idleTimer !== undefined) {
+      clearTimeout(idleTimer);
+      idleTimer = undefined;
+    }
+  };
   try {
     while (true) {
       if (signal?.aborted) {
         await reader.cancel();
         return;
       }
-      const { value, done } = await reader.read();
+      let readResult: Promise<{ readonly value?: Uint8Array; readonly done: boolean }>;
+      if (idleTimeoutMs !== undefined && idleTimeoutMs > 0) {
+        const timeoutMs = idleTimeoutMs;
+        const timeout = new Promise<never>((_resolve, reject) => {
+          idleTimer = setTimeout(() => {
+            idleError = new ModelCallError(
+              `Model SSE stream idle timeout after ${timeoutMs}ms`,
+              { code: "STREAM_IDLE_TIMEOUT" },
+            );
+            void reader.cancel().catch(() => undefined);
+            reject(idleError);
+          }, timeoutMs);
+        });
+        readResult = Promise.race([reader.read(), timeout]);
+      } else {
+        readResult = reader.read();
+      }
+      let value: Uint8Array | undefined;
+      let done: boolean;
+      try {
+        const chunk = await readResult;
+        value = chunk.value;
+        done = chunk.done;
+      } finally {
+        clearIdleTimer();
+      }
+      if (idleError !== undefined) {
+        throw idleError;
+      }
       if (done) {
         break;
       }
-      buffer += decoder.decode(value, { stream: true });
+      if (value !== undefined) {
+        buffer += decoder.decode(value, { stream: true });
+      }
       let match = /\r?\n\r?\n/.exec(buffer);
       while (match !== null) {
         const block = buffer.slice(0, match.index);
@@ -67,6 +108,7 @@ export async function* parseSseStream(
       yield tail;
     }
   } finally {
+    clearIdleTimer();
     reader.releaseLock();
   }
 }

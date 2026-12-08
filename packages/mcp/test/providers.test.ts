@@ -261,6 +261,70 @@ describe("providers", () => {
       status: 400,
       body: expect.stringContaining("invalid transcript edit"),
     });
+    expect(mock.requests).toHaveLength(1);
+  });
+
+  it("retries transient 502 across all three providers using env retry settings", async () => {
+    for (const provider of ["openai-chat", "openai-responses", "anthropic"] as const) {
+      const mock = await startServer((_req, res) => {
+        res.writeHead(502, { "content-type": "text/plain" });
+        res.end("bad gateway");
+      });
+      const config = resolveModelConfig(
+        parseEnvConfig({
+          SUBZERO_PROVIDER: provider,
+          SUBZERO_API_BASE: mock.baseUrl,
+          SUBZERO_API_KEY: "test-key",
+          SUBZERO_MODEL: "test-model",
+          SUBZERO_MAX_RETRIES: "1",
+          SUBZERO_RETRY_BASE_MS: "5",
+        }),
+      );
+      const call =
+        provider === "openai-chat"
+          ? callOpenAiChat
+          : provider === "openai-responses"
+            ? callOpenAiResponses
+            : callAnthropic;
+      await expect(
+        call(config, {
+          systemPrompt: "sys",
+          items: [{ type: "message", role: "user", content: "hi" }],
+          tools: [BASH_TOOL_SCHEMA],
+          signal: new AbortController().signal,
+        }),
+      ).rejects.toMatchObject({ status: 502 });
+      expect(mock.requests).toHaveLength(2);
+    }
+  });
+
+  it("fails an idle SSE stream with STREAM_IDLE_TIMEOUT after SUBZERO_STREAM_IDLE_TIMEOUT_MS", async () => {
+    const mock = await startServer((_req, res) => {
+      res.writeHead(200, { "content-type": "text/event-stream" });
+      res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: "partial" } }] })}\n\n`);
+    });
+    const config = resolveModelConfig(
+      parseEnvConfig({
+        SUBZERO_PROVIDER: "openai-chat",
+        SUBZERO_API_BASE: mock.baseUrl,
+        SUBZERO_API_KEY: "test-key",
+        SUBZERO_MODEL: "test-model",
+        SUBZERO_STREAM: "true",
+        SUBZERO_STREAM_IDLE_TIMEOUT_MS: "30",
+      }),
+    );
+    await expect(
+      callOpenAiChat(config, {
+        systemPrompt: "sys",
+        items: [{ type: "message", role: "user", content: "hi" }],
+        tools: [BASH_TOOL_SCHEMA],
+        signal: new AbortController().signal,
+      }),
+    ).rejects.toMatchObject({
+      name: "ModelCallError",
+      code: "STREAM_IDLE_TIMEOUT",
+      message: "Model SSE stream idle timeout after 30ms",
+    });
   });
 
   it("parses OpenAI Responses SSE events", async () => {

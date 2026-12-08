@@ -29,6 +29,10 @@ export const EnvConfigSchema = z.object({
   SUBZERO_MAX_TOKENS: OptionalPositiveIntSchema,
   SUBZERO_CONTEXT_WINDOW: OptionalPositiveIntSchema,
   SUBZERO_REASONING_EFFORT: ReasoningEffortSchema,
+  SUBZERO_MAX_RETRIES: z.coerce.number().int().min(0).max(10).optional(),
+  SUBZERO_RETRY_BASE_MS: OptionalPositiveIntSchema,
+  SUBZERO_STREAM_IDLE_TIMEOUT_MS: OptionalPositiveIntSchema,
+  SUBZERO_MAX_CONCURRENCY: z.coerce.number().int().min(1).max(32).optional(),
   SUBZERO_PRICE_INPUT: PriceSchema.optional(),
   SUBZERO_PRICE_CACHED_INPUT: PriceSchema.optional(),
   SUBZERO_PRICE_CACHE_WRITE: PriceSchema.optional(),
@@ -51,12 +55,20 @@ export interface ResolvedModelConfig {
   readonly apiKey?: string;
   readonly stream: boolean;
   readonly maxTokens: number;
+  readonly maxRetries?: number;
+  readonly retryBaseMs?: number;
+  readonly streamIdleTimeoutMs?: number;
+  readonly maxConcurrency?: number;
   readonly contextWindow?: number;
   readonly reasoningEffort?: ReasoningEffort;
   readonly prices?: ModelPrices;
 }
 
 export const DEFAULT_MAX_TOKENS = 16_384;
+export const DEFAULT_MAX_RETRIES = 2;
+export const DEFAULT_RETRY_BASE_MS = 500;
+export const DEFAULT_STREAM_IDLE_TIMEOUT_MS = 300_000;
+export const DEFAULT_MAX_CONCURRENCY = 4;
 
 function parseBooleanFlag(value: z.infer<typeof BooleanFlagSchema>, fallback: boolean): boolean {
   switch (value) {
@@ -143,7 +155,7 @@ function resolveApiBase(env: EnvConfig, provider: ProviderKind): string {
 }
 
 function resolveDefaultModel(env: EnvConfig, provider: ProviderKind): string {
-  const fallback = provider === "anthropic" ? "claude-sonnet-4-5" : "gpt-4o";
+  const fallback = provider === "anthropic" ? "claude-opus-4-6" : "gpt-6-astra";
   return (
     env.SUBZERO_MODEL ??
     (provider === "anthropic" ? env.ANTHROPIC_MODEL : env.OPENAI_MODEL) ??
@@ -193,6 +205,10 @@ export function resolveModelConfig(env: EnvConfig, modelOverride?: string): Reso
     ...(apiKey === undefined ? {} : { apiKey }),
     stream: parseBooleanFlag(env.SUBZERO_STREAM, true),
     maxTokens: env.SUBZERO_MAX_TOKENS ?? DEFAULT_MAX_TOKENS,
+    maxRetries: env.SUBZERO_MAX_RETRIES ?? DEFAULT_MAX_RETRIES,
+    retryBaseMs: env.SUBZERO_RETRY_BASE_MS ?? DEFAULT_RETRY_BASE_MS,
+    streamIdleTimeoutMs: env.SUBZERO_STREAM_IDLE_TIMEOUT_MS ?? DEFAULT_STREAM_IDLE_TIMEOUT_MS,
+    maxConcurrency: env.SUBZERO_MAX_CONCURRENCY ?? DEFAULT_MAX_CONCURRENCY,
     ...(env.SUBZERO_CONTEXT_WINDOW === undefined ? {} : { contextWindow: env.SUBZERO_CONTEXT_WINDOW }),
     ...(env.SUBZERO_REASONING_EFFORT === undefined ? {} : { reasoningEffort: env.SUBZERO_REASONING_EFFORT }),
     ...(prices === undefined ? {} : { prices }),

@@ -3,7 +3,7 @@ import { homedir } from "node:os";
 import { isAbsolute, join, resolve } from "node:path";
 import { z } from "zod";
 import type { ModelPrices, SubzeroPolicy } from "@subzero/core";
-import type { ResolvedModelConfig as McpResolvedModelConfig } from "@subzero/mcp";
+import { parseEnvConfig, type ResolvedModelConfig as McpResolvedModelConfig } from "@subzero/mcp";
 
 export type Workdir = string & { readonly __brand: "Workdir" };
 export type ApiKey = string & { readonly __brand: "ApiKey" };
@@ -507,6 +507,7 @@ export function resolveModelConfig(options: {
   const provider = resolveMcpProvider(inferredKind, entry, env);
   const prices = resolvePrices(env);
   const contextWindow = inferredKind === "anthropic" ? 200_000 : undefined;
+  const mcpEnv = parseEnvConfig(env);
   return {
     mcp: {
       provider,
@@ -514,6 +515,14 @@ export function resolveModelConfig(options: {
       apiBase: baseUrl,
       stream: true,
       maxTokens: 16_384,
+      ...(mcpEnv.SUBZERO_MAX_RETRIES === undefined ? {} : { maxRetries: mcpEnv.SUBZERO_MAX_RETRIES }),
+      ...(mcpEnv.SUBZERO_RETRY_BASE_MS === undefined ? {} : { retryBaseMs: mcpEnv.SUBZERO_RETRY_BASE_MS }),
+      ...(mcpEnv.SUBZERO_STREAM_IDLE_TIMEOUT_MS === undefined
+        ? {}
+        : { streamIdleTimeoutMs: mcpEnv.SUBZERO_STREAM_IDLE_TIMEOUT_MS }),
+      ...(mcpEnv.SUBZERO_MAX_CONCURRENCY === undefined
+        ? {}
+        : { maxConcurrency: mcpEnv.SUBZERO_MAX_CONCURRENCY }),
       ...(contextWindow === undefined ? {} : { contextWindow }),
       ...(apiKey === undefined ? {} : { apiKey }),
       ...(prices === undefined ? {} : { prices }),

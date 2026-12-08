@@ -294,10 +294,12 @@ export async function callOpenAiChat(
         : { reasoning_effort: config.reasoningEffort }),
     },
     signal: request.signal,
+    maxRetries: config.maxRetries,
+    retryBaseMs: config.retryBaseMs,
     ...(fetchImpl === undefined ? {} : { fetchImpl }),
   });
 
-  const payload = await readModelPayload(response, request.signal);
+  const payload = await readModelPayload(response, request.signal, config.streamIdleTimeoutMs);
   if (payload.kind === "json") {
     const parsed = parseProviderJson(ChatCompletionResponseSchema, payload.value, "openai-chat");
     const choice = parsed.choices[0];

@@ -1,4 +1,5 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
@@ -42,12 +43,15 @@ describe("Subzero MCP stdio server", () => {
   const makeClient = (env: Record<string, string>): McpStdioClient => {
     const workdir = makeTempDir("subzero-mcp-work-");
     tempDirs.push(workdir);
+    const codexHome = makeTempDir("subzero-codex-home-");
+    tempDirs.push(codexHome);
     const client = new McpStdioClient({
       cwd: workdir,
       env: {
         PATH: process.env.PATH ?? "/usr/bin:/bin",
         HOME: process.env.HOME ?? workdir,
         TMPDIR: process.env.TMPDIR ?? "/tmp",
+        CODEX_HOME: codexHome,
         ...env,
       },
     });
@@ -76,14 +80,21 @@ describe("Subzero MCP stdio server", () => {
             name: z.literal("delegate"),
             description: z.string(),
             inputSchema: z.object({
-              required: z.array(z.literal("task")),
-              properties: z.object({ workdir: z.object({ description: z.string() }) }),
+              required: z.array(z.string()).optional(),
+              properties: z.object({
+                workdir: z.object({ description: z.string() }),
+                task: z.object({ type: z.literal("string") }),
+                tasks: z.object({ type: z.literal("array"), minItems: z.literal(1), maxItems: z.literal(8) }),
+                isolation: z.object({ enum: z.tuple([z.literal("shared"), z.literal("worktree")]) }),
+                max_duration_s: z.object({ type: z.literal("integer"), minimum: z.literal(1), maximum: z.literal(86_400) }),
+              }),
             }),
           }),
         ),
       })
       .parse(list);
     expect(tools.tools).toHaveLength(1);
+    expect(tools.tools[0]?.inputSchema.required ?? []).toEqual([]);
     expect(tools.tools[0]?.description).toContain("workdir");
     expect(tools.tools[0]?.inputSchema.properties.workdir.description).toMatch(/absolute path/i);
   });
@@ -95,7 +106,48 @@ describe("Subzero MCP stdio server", () => {
     expect(result.isError).toBe(true);
     expect(extractRpcText(result)).toContain("Invalid arguments for tool delegate");
     expect(await client.request("ping")).toEqual({});
+
+    for (const args of [{}, { task: "one", tasks: [{ task: "two" }] }]) {
+      const bad = await client.request("tools/call", { name: "delegate", arguments: args });
+      expect(bad.isError).toBe(true);
+      expect(extractRpcText(bad)).toContain("Invalid arguments for tool delegate");
+    }
   });
+
+  it("stops at max_duration_s with the max_duration_s headline and non-error status", async () => {
+    const mock = await startMockHttpServer(() =>
+      openAiChatBashReply("slow", "sleep 1.2", { timeoutS: 5 }),
+    );
+    const fileConfigDir = makeTempDir("subzero-codex-duration-");
+    tempDirs.push(fileConfigDir);
+    writeFileSync(
+      join(fileConfigDir, "config.toml"),
+      [
+        'model = "test-model"',
+        'model_provider = "mock"',
+        "[model_providers.mock]",
+        `base_url = "${mock.baseUrl}/v1"`,
+        'wire_api = "chat"',
+      ].join("\n"),
+    );
+    try {
+      const client = makeClient({
+        CODEX_HOME: fileConfigDir,
+        SUBZERO_CODEX_BIN: codexBin ?? "/bin/echo",
+      });
+      await client.initialize();
+      const result = await client.request("tools/call", {
+        name: "delegate",
+        arguments: { task: "Run until duration cap.", max_duration_s: 1 },
+      });
+      expect(result.isError).toBeUndefined();
+      const text = extractRpcText(result);
+      expect(text).toContain("Subzero stopped at max_duration_s");
+      expect(text).toContain("max_duration_s=1 reached");
+    } finally {
+      await mock.close();
+    }
+  }, 15_000);
 
   it("refuses to run in a Codex plugin cache directory when workdir is omitted", async () => {
     const root = makeTempDir("subzero-codex-cache-");
@@ -163,6 +215,69 @@ describe("Subzero MCP stdio server", () => {
   });
 
   describeWithCodex("with real codex sandbox", () => {
+    it("runs isolation worktree inside the codex sandbox and preserves changes.patch", async () => {
+      expect(codexBin).toBeDefined();
+      const root = makeTempDir("subzero-codex-worktree-");
+      tempDirs.push(root);
+      const repo = join(root, "repo");
+      mkdirSync(repo);
+      execFileSync("git", ["init", "-q"], { cwd: repo });
+      execFileSync("git", ["config", "user.email", "test@subzero.local"], { cwd: repo });
+      execFileSync("git", ["config", "user.name", "Subzero Test"], { cwd: repo });
+      writeFileSync(join(repo, "hello.txt"), "original\n");
+      execFileSync("git", ["add", "hello.txt"], { cwd: repo });
+      execFileSync("git", ["commit", "-qm", "init"], { cwd: repo });
+
+      const mock = await startMockHttpServer((_req, index) =>
+        index === 0
+          ? openAiBashReply("wt1", "printf 'worktree-edit\\n' > hello.txt && pwd")
+          : openAiTextReply("Edited hello.txt in the isolated worktree."),
+      );
+
+      try {
+        const client = new McpStdioClient({
+          cwd: repo,
+          env: {
+            PATH: process.env.PATH ?? "/usr/bin:/bin",
+            HOME: process.env.HOME ?? repo,
+            TMPDIR: process.env.TMPDIR ?? "/tmp",
+            SUBZERO_CODEX_BIN: codexBin ?? "",
+            SUBZERO_MODEL: "gpt-5.1",
+            OPENAI_API_KEY: "sk-test",
+            OPENAI_BASE_URL: `${mock.baseUrl}/v1`,
+          },
+        });
+        clients.push(client);
+        await client.initialize();
+        const result = await client.request("tools/call", {
+          name: "delegate",
+          arguments: { task: "Edit hello.txt in a worktree.", workdir: repo, isolation: "worktree", max_turns: 4 },
+        });
+        expect(result.isError).toBeUndefined();
+        const text = extractRpcText(result);
+        expect(text).toContain("worktree_changed_files: hello.txt");
+        expect(text).toContain("patch: ");
+        expect(text).toContain("worktree: ");
+        expect(readFileSync(join(repo, "hello.txt"), "utf8")).toBe("original\n");
+
+        const worktreeMatch = /worktree: (\S+)/.exec(text)?.[1];
+        const patchMatch = /patch: (\S+)/.exec(text)?.[1];
+        expect(worktreeMatch).toBeDefined();
+        expect(patchMatch).toBeDefined();
+        if (worktreeMatch !== undefined && patchMatch !== undefined) {
+          const secondInput = JSON.stringify(mock.requests[1]?.body.input ?? []);
+          expect(secondInput).toContain("worktree-edit");
+          expect(secondInput).toContain(worktreeMatch);
+          expect(existsSync(worktreeMatch)).toBe(true);
+          execFileSync("git", ["apply", "--check", patchMatch], { cwd: repo });
+          execFileSync("git", ["worktree", "remove", "--force", realpathSync(worktreeMatch)], { cwd: repo });
+          execFileSync("git", ["worktree", "prune"], { cwd: repo });
+        }
+      } finally {
+        await mock.close();
+      }
+    }, 30_000);
+
     it("isolates concurrent plugin MCP servers spawned by distinct Codex parent processes under one CODEX_HOME", async () => {
       const root = makeTempDir("subzero-codex-concurrent-");
       tempDirs.push(root);

@@ -2,9 +2,11 @@ import { spawn } from "node:child_process";
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
 import { z } from "zod";
 
-const JsonRpcResponseSchema = z.object({
+const JsonRpcMessageSchema = z.object({
   jsonrpc: z.literal("2.0"),
-  id: z.union([z.number().int(), z.string()]),
+  id: z.union([z.number().int(), z.string()]).optional(),
+  method: z.string().optional(),
+  params: z.unknown().optional(),
   result: z.unknown().optional(),
   error: z
     .object({
@@ -17,6 +19,7 @@ const JsonRpcResponseSchema = z.object({
 export interface StdioMcpClient {
   request(method: string, params?: unknown): Promise<unknown>;
   notify(method: string, params?: unknown): void;
+  notifications(): readonly { readonly method: string; readonly params: unknown }[];
   stderr(): string;
   close(): Promise<void>;
 }
@@ -35,6 +38,7 @@ export async function startStdioMcpClient(options: {
   let buffer = "";
   let stderrText = "";
   let nextId = 1;
+  const receivedNotifications: Array<{ readonly method: string; readonly params: unknown }> = [];
   const pending = new Map<
     number,
     { resolve: (value: unknown) => void; reject: (error: Error) => void; timer: NodeJS.Timeout }
@@ -60,11 +64,20 @@ export async function startStdioMcpClient(options: {
           newline = buffer.indexOf("\n");
           continue;
         }
-        const parsed = JsonRpcResponseSchema.safeParse(decoded);
-        if (parsed.success && typeof parsed.data.id === "number") {
-          const entry = pending.get(parsed.data.id);
+        const parsed = JsonRpcMessageSchema.safeParse(decoded);
+        if (!parsed.success) {
+          newline = buffer.indexOf("\n");
+          continue;
+        }
+        const id = parsed.data.id;
+        if (id === undefined) {
+          if (parsed.data.method !== undefined) {
+            receivedNotifications.push({ method: parsed.data.method, params: parsed.data.params });
+          }
+        } else if (typeof id === "number") {
+          const entry = pending.get(id);
           if (entry !== undefined) {
-            pending.delete(parsed.data.id);
+            pending.delete(id);
             clearTimeout(entry.timer);
             if (parsed.data.error !== undefined) {
               entry.reject(new Error(`MCP error ${parsed.data.error.code}: ${parsed.data.error.message}`));
@@ -97,6 +110,9 @@ export async function startStdioMcpClient(options: {
     },
     notify(method: string, params?: unknown): void {
       send({ jsonrpc: "2.0", method, ...(params === undefined ? {} : { params }) });
+    },
+    notifications(): readonly { readonly method: string; readonly params: unknown }[] {
+      return receivedNotifications;
     },
     stderr(): string {
       return stderrText;

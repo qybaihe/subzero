@@ -370,10 +370,12 @@ export async function callAnthropic(
       stream: config.stream,
     },
     signal: request.signal,
+    maxRetries: config.maxRetries,
+    retryBaseMs: config.retryBaseMs,
     ...(fetchImpl === undefined ? {} : { fetchImpl }),
   });
 
-  const payload = await readModelPayload(response, request.signal);
+  const payload = await readModelPayload(response, request.signal, config.streamIdleTimeoutMs);
   if (payload.kind === "json") {
     const parsed = parseProviderJson(AnthropicMessageResponseSchema, payload.value, "anthropic");
     return blocksToResponse(parsed.content, parsed.stop_reason ?? undefined, toUsage(parsed.usage));

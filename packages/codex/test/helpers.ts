@@ -41,7 +41,7 @@ export function makeTempDir(prefix: string): string {
 }
 
 export function removeTempDir(path: string): void {
-  rmSync(path, { recursive: true, force: true });
+  rmSync(path, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 }
 
 interface PendingRequest {

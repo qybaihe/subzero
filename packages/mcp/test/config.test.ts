@@ -1,4 +1,4 @@
-import { ModelCallError } from "@subzero/core";
+import { decidePolicy, ModelCallError } from "@subzero/core";
 import { describe, expect, it } from "vitest";
 import { buildEndpoint, parseEnvConfig, resolveModelConfig } from "../src/index.js";
 
@@ -25,9 +25,48 @@ describe("config", () => {
     const env = parseEnvConfig({ ANTHROPIC_API_KEY: "sk-ant" });
     const config = resolveModelConfig(env);
     expect(config.provider).toBe("anthropic");
-    expect(config.model).toBe("claude-sonnet-4-5");
+    expect(config.model).toBe("claude-opus-4-6");
     expect(config.apiBase).toBe("https://api.anthropic.com");
     expect(config.apiKey).toBe("sk-ant");
+  });
+
+  it("defaults to frontier models that auto policy accepts", () => {
+    for (const env of [{ ANTHROPIC_API_KEY: "sk-ant" }, { OPENAI_API_KEY: "sk-oai" }]) {
+      const config = resolveModelConfig(parseEnvConfig(env));
+      expect(
+        decidePolicy({ provider: config.provider, model: config.model }, { mode: "auto" }),
+      ).toEqual({ use: true, reason: "frontier_model" });
+    }
+    expect(resolveModelConfig(parseEnvConfig({ OPENAI_API_KEY: "sk-oai" })).model).toBe("gpt-6-astra");
+  });
+
+  it("resolves retry, stream idle timeout, and concurrency defaults and overrides", () => {
+    const defaults = resolveModelConfig(parseEnvConfig({ OPENAI_API_KEY: "sk-oai" }));
+    expect(defaults.maxRetries).toBe(2);
+    expect(defaults.retryBaseMs).toBe(500);
+    expect(defaults.streamIdleTimeoutMs).toBe(300_000);
+    expect(defaults.maxConcurrency).toBe(4);
+
+    const custom = resolveModelConfig(
+      parseEnvConfig({
+        OPENAI_API_KEY: "sk-oai",
+        SUBZERO_MAX_RETRIES: "0",
+        SUBZERO_RETRY_BASE_MS: "10",
+        SUBZERO_STREAM_IDLE_TIMEOUT_MS: "250",
+        SUBZERO_MAX_CONCURRENCY: "8",
+      }),
+    );
+    expect(custom.maxRetries).toBe(0);
+    expect(custom.retryBaseMs).toBe(10);
+    expect(custom.streamIdleTimeoutMs).toBe(250);
+    expect(custom.maxConcurrency).toBe(8);
+
+    expect(() => parseEnvConfig({ SUBZERO_MAX_RETRIES: "-1" })).toThrow(ModelCallError);
+    expect(() => parseEnvConfig({ SUBZERO_MAX_RETRIES: "11" })).toThrow(ModelCallError);
+    expect(() => parseEnvConfig({ SUBZERO_RETRY_BASE_MS: "0" })).toThrow(ModelCallError);
+    expect(() => parseEnvConfig({ SUBZERO_STREAM_IDLE_TIMEOUT_MS: "0" })).toThrow(ModelCallError);
+    expect(() => parseEnvConfig({ SUBZERO_MAX_CONCURRENCY: "0" })).toThrow(ModelCallError);
+    expect(() => parseEnvConfig({ SUBZERO_MAX_CONCURRENCY: "33" })).toThrow(ModelCallError);
   });
 
   it("routes DEEPSEEK_API_KEY and MOONSHOT_API_KEY to their default bases", () => {

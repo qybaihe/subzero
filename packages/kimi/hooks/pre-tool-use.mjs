@@ -13,6 +13,75 @@ const MAX_STDIN_BYTES = 1_048_576;
 const REROUTE_REASON =
   "Subzero routed this delegation to the minimal FreeHand loop. Call mcp__subzero__delegate with { task: <complete self-contained task prompt>, workdir: <current workspace path> } instead of Agent/AgentSwarm.";
 
+const FRONTIER_PREFIXES = [
+  "gpt-6.2-astra",
+  "gpt-6.1-astra",
+  "gpt-6-astra",
+  "gpt-6-pro",
+  "gpt-5.6-pro",
+  "gpt-5-pro",
+  "claude-opus-5-5",
+  "claude-opus-5",
+  "claude-opus-4-8",
+  "claude-opus-4-7",
+  "claude-opus-4-6",
+  "claude-opus-4-5",
+  "claude-fable-5-2",
+  "claude-fable-5-1",
+  "claude-fable-5",
+  "gemini-4-carbon",
+  "gemini-4-neon",
+  "gemini-4-argon",
+  "gemini-3-pro",
+  "gemini-2.5-pro",
+  "deepseek-v4-pro",
+  "deepseek-reasoner",
+  "deepseek-r1",
+  "kimi-k3.1-pro",
+  "kimi-k3",
+  "coding-model-pro",
+  "coding-model-1207",
+  "kimi-k2.5",
+];
+
+const LOWER_PREFIXES = [
+  "gpt-6.2-sol",
+  "gpt-6.1-sol",
+  "gpt-6-sol",
+  "gpt-5.6-sol",
+  "gpt-6.1-terra",
+  "gpt-5.6-terra",
+  "gpt-6-luna",
+  "gpt-5.6-luna",
+  "gpt-6-mini",
+  "gpt-5-mini",
+  "gpt-5-nano",
+  "claude-sonnet-5-5",
+  "claude-sonnet-5",
+  "claude-sonnet-4-6",
+  "claude-sonnet-4-5",
+  "claude-haiku-5-5",
+  "claude-haiku-4-5",
+  "gemini-4-hydrogen",
+  "gemini-4-flash",
+  "gemini-2.5-flash",
+  "deepseek-v4.1-flash",
+  "deepseek-v4-flash",
+  "deepseek-v4-lite",
+  "deepseek-chat",
+  "deepseek-v3",
+  "kimi-k2.7-code",
+  "kimi-k2-code",
+  "kimi-k2",
+];
+
+const MODEL_CAPABILITY_TIERS = [
+  { tier: "frontier", prefixes: FRONTIER_PREFIXES },
+  { tier: "lower", prefixes: LOWER_PREFIXES },
+];
+
+const BOUNDARY_CHARS = new Set(["-", ".", ":", "_"]);
+
 function isRecord(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -79,10 +148,14 @@ function readUserConfig(env) {
     return undefined;
   }
   const targetAgent = optionalString(decoded.targetAgent)?.trim();
+  const policyRaw = optionalString(decoded.policy)?.trim().toLowerCase();
+  const policy =
+    policyRaw === "always" || policyRaw === "never" || policyRaw === "auto" ? policyRaw : undefined;
   return {
     routeAgent: typeof decoded.routeAgent === "boolean" ? decoded.routeAgent : undefined,
     targetAgent: targetAgent && targetAgent.length > 0 ? targetAgent : undefined,
     fromAgents: optionalStringArray(decoded.fromAgents),
+    policy,
     allowedModels: optionalStringArray(decoded.allowedModels),
     deniedModels: optionalStringArray(decoded.deniedModels),
   };
@@ -94,10 +167,16 @@ function resolveSettings(env) {
   const enabled = envFlag ?? fileConfig?.routeAgent ?? false;
   const targetAgent = fileConfig?.targetAgent ?? DEFAULT_TARGET_AGENT;
   const fromAgents = fileConfig?.fromAgents ?? DEFAULT_FROM_AGENTS;
+  const envPolicy = optionalString(env.SUBZERO_POLICY)?.trim().toLowerCase();
+  const policy =
+    envPolicy === "always" || envPolicy === "never" || envPolicy === "auto"
+      ? envPolicy
+      : (fileConfig?.policy ?? "auto");
   return {
     enabled,
     targetAgent,
     fromAgents,
+    policy,
     allowedModels: fileConfig?.allowedModels,
     deniedModels: fileConfig?.deniedModels,
   };
@@ -112,7 +191,22 @@ function normalizeModelId(model) {
 function matchesModel(model, pattern) {
   const id = normalizeModelId(model);
   const prefix = normalizeModelId(pattern);
-  return prefix.length > 0 && (id === prefix || id.startsWith(`${prefix}-`) || id.startsWith(`${prefix}.`));
+  if (prefix.length === 0) {
+    return false;
+  }
+  return id === prefix || (id.startsWith(prefix) && BOUNDARY_CHARS.has(id.charAt(prefix.length)));
+}
+
+function matchModelTier(model) {
+  let best;
+  for (const rule of MODEL_CAPABILITY_TIERS) {
+    for (const prefix of rule.prefixes) {
+      if (matchesModel(model, prefix) && (best === undefined || prefix.length > best.length)) {
+        best = { tier: rule.tier, length: prefix.length };
+      }
+    }
+  }
+  return best?.tier;
 }
 
 function isModelAllowed(model, settings) {
@@ -122,14 +216,23 @@ function isModelAllowed(model, settings) {
   if (settings.deniedModels?.some((pattern) => matchesModel(model, pattern))) {
     return false;
   }
-  if (settings.allowedModels !== undefined) {
-    return settings.allowedModels.some((pattern) => matchesModel(model, pattern));
+  if (settings.allowedModels?.some((pattern) => matchesModel(model, pattern))) {
+    return true;
+  }
+  if (settings.policy === "always") {
+    return true;
+  }
+  if (settings.policy === "never" || settings.allowedModels !== undefined) {
+    return false;
+  }
+  if (matchModelTier(model) === "lower") {
+    return false;
   }
   return true;
 }
 
 function shouldReroute(toolName, toolInput, settings) {
-  if (!settings.enabled || !isRecord(toolInput)) {
+  if (!settings.enabled || settings.policy === "never" || !isRecord(toolInput)) {
     return false;
   }
   const currentType = optionalString(toolInput.subagent_type);

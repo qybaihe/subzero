@@ -18,8 +18,10 @@ interface HookRunResult {
 
 function runHook(payload: unknown, env: Record<string, string> = {}): Promise<HookRunResult> {
   return new Promise((resolvePromise, reject) => {
+    const baseEnv = { ...process.env };
+    delete baseEnv.SUBZERO_POLICY;
     const child = spawn(process.execPath, [HOOK_PATH], {
-      env: { ...process.env, ...env },
+      env: { ...baseEnv, ...env },
       stdio: ["pipe", "pipe", "pipe"],
     });
     let stdout = "";
@@ -172,6 +174,83 @@ describe("PreToolUse hook", () => {
       KIMI_CODE_HOME: home,
     });
     expect(unlisted.stdout).toBe("");
+  });
+
+  it("passes through known lower-tier models by default instead of rerouting into a bypassed MCP run", async () => {
+    const home = makeKimiHome({ routeAgent: true });
+    const lowerTierModels = [
+      "deepseek-chat",
+      "deepseek-v3",
+      "deepseek-v4-flash",
+      "deepseek-v4.1-flash",
+      "claude-sonnet-4-5",
+      "claude-sonnet-5-5",
+      "claude-haiku-4-5",
+      "claude-haiku-5-5",
+      "gpt-5-mini",
+      "gpt-6-mini",
+      "gpt-6-sol",
+      "gpt-6.2-sol",
+      "kimi-k2",
+      "kimi-k2-code",
+      "kimi-k2.7-code",
+      "gemini-2.5-flash",
+      "gemini-4-flash",
+      "gemini-4-hydrogen",
+    ];
+    for (const model of lowerTierModels) {
+      const result = await runHook(agentPayload({ prompt: "p", description: "d", model }), {
+        KIMI_CODE_HOME: home,
+      });
+      expect(result.stdout, model).toBe("");
+    }
+
+    for (const model of ["kimi-k3", "kimi-k3.1-pro", "claude-opus-4-6", "gpt-6-astra", "deepseek-reasoner"]) {
+      const result = await runHook(agentPayload({ prompt: "p", description: "d", model }), {
+        KIMI_CODE_HOME: home,
+      });
+      expect(result.stdout, model).toContain('"permissionDecision":"deny"');
+    }
+  });
+
+  it("matches model patterns across colon and underscore boundaries consistently with core policy", async () => {
+    const home = makeKimiHome({ routeAgent: true });
+    for (const model of ["anthropic:claude-sonnet-4-5", "claude-sonnet-4-5_20250929", "moonshot:kimi-k2_0905"]) {
+      const result = await runHook(agentPayload({ prompt: "p", description: "d", model }), {
+        KIMI_CODE_HOME: home,
+      });
+      expect(result.stdout, model).toBe("");
+    }
+
+    const allowedHome = makeKimiHome({ routeAgent: true, allowedModels: ["custom-k3"] });
+    for (const model of ["vendor:custom-k3", "custom-k3_v2", "custom-k3.extra"]) {
+      const result = await runHook(agentPayload({ prompt: "p", description: "d", model }), {
+        KIMI_CODE_HOME: allowedHome,
+      });
+      expect(result.stdout, model).toContain('"permissionDecision":"deny"');
+    }
+  });
+
+  it("routes lower-tier models when policy is always or allowedModels explicitly matches them", async () => {
+    const envHome = makeKimiHome({ routeAgent: true });
+    const viaEnv = await runHook(agentPayload({ prompt: "p", description: "d", model: "deepseek-chat" }), {
+      KIMI_CODE_HOME: envHome,
+      SUBZERO_POLICY: "always",
+    });
+    expect(viaEnv.stdout).toContain('"permissionDecision":"deny"');
+
+    const fileHome = makeKimiHome({ routeAgent: true, policy: "always" });
+    const viaFile = await runHook(agentPayload({ prompt: "p", description: "d", model: "kimi-k2" }), {
+      KIMI_CODE_HOME: fileHome,
+    });
+    expect(viaFile.stdout).toContain('"permissionDecision":"deny"');
+
+    const allowedHome = makeKimiHome({ routeAgent: true, allowedModels: ["claude-haiku-4-5"] });
+    const viaAllowed = await runHook(
+      agentPayload({ prompt: "p", description: "d", model: "claude-haiku-4-5" }),
+      { KIMI_CODE_HOME: allowedHome },
+    );
+    expect(viaAllowed.stdout).toContain('"permissionDecision":"deny"');
   });
 
   it("warns on malformed config or stdin JSON while failing open and stays silent on missing config", async () => {

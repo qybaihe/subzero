@@ -154,9 +154,11 @@ describe("@subzero/mcp stdio server", () => {
   };
 
   const makeClient = async (env: Record<string, string>): Promise<StdioMcpClient> => {
+    const baseEnv = { ...process.env };
+    delete baseEnv.SUBZERO_POLICY;
     const client = await startStdioMcpClient({
       serverPath: SERVER_PATH,
-      env: { ...process.env, ...env },
+      env: { ...baseEnv, ...env },
     });
     cleanups.push(() => client.close());
     return client;
@@ -183,13 +185,16 @@ describe("@subzero/mcp stdio server", () => {
     const delegate = listed.tools[0];
     expect(delegate?.name).toBe("delegate");
     expect(Object.keys(delegate?.inputSchema.properties ?? {}).sort()).toEqual([
+      "isolation",
       "max_cost_usd",
+      "max_duration_s",
       "max_turns",
       "model",
       "task",
+      "tasks",
       "workdir",
     ]);
-    expect(delegate?.inputSchema.required).toEqual(["task"]);
+    expect(delegate?.inputSchema.required ?? []).toEqual([]);
   });
 
   it("runs a real bash subagent loop over stdio and returns the summary and final meter line", async () => {
@@ -232,6 +237,7 @@ describe("@subzero/mcp stdio server", () => {
     const raw = await client.request("tools/call", {
       name: "delegate",
       arguments: { task: "write hello.txt under out/", workdir, max_turns: 10 },
+      _meta: { progressToken: "tok-1" },
     });
     const result = ToolCallResultSchema.parse(raw);
     expect(result.isError).toBeUndefined();
@@ -243,6 +249,72 @@ describe("@subzero/mcp stdio server", () => {
     expect(text).toContain("status: completed | turns: 2 | tool_calls: 1");
     expect(text).toMatch(/\[harness\] turn 2 \| context 800 tokens \| total in 1,300 \(cached 0\) out 100 \|/);
     expect(mock.calls).toHaveLength(2);
+
+    const progress = client
+      .notifications()
+      .filter((entry) => entry.method === "notifications/progress")
+      .map((entry) =>
+        z
+          .object({ progressToken: z.string(), progress: z.number(), message: z.string().optional() })
+          .parse(entry.params),
+      );
+    expect(progress.length).toBeGreaterThanOrEqual(4);
+    expect(progress.every((entry) => entry.progressToken === "tok-1")).toBe(true);
+    expect(progress.some((entry) => entry.message?.includes("turn 1"))).toBe(true);
+    expect(progress.some((entry) => entry.message?.includes("bash"))).toBe(true);
+    expect(progress.some((entry) => entry.message?.includes("[harness]"))).toBe(true);
+  });
+
+  it("runs batch tasks in parallel bounded by SUBZERO_MAX_CONCURRENCY", async () => {
+    const workdir = makeWorkdir();
+    let inFlight = 0;
+    let maxInFlight = 0;
+    const seenTasks: string[] = [];
+    const mock = await makeMockServer((req, res) => {
+      const taskBrief = messageTextContent(req.body.messages[1] ?? { content: "" });
+      seenTasks.push(taskBrief);
+      inFlight += 1;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      setTimeout(() => {
+        inFlight -= 1;
+        sendSse(res, textChunks(`finished ${taskBrief}`, 100, 10));
+      }, 60);
+    });
+    const client = await makeClient({
+      SUBZERO_PROVIDER: "openai-chat",
+      SUBZERO_API_BASE: mock.baseUrl,
+      SUBZERO_API_KEY: "test-key",
+      SUBZERO_MODEL: "mock-frontier-model",
+      SUBZERO_MAX_CONCURRENCY: "2",
+    });
+    await client.request("initialize", {
+      protocolVersion: "2025-06-18",
+      capabilities: {},
+      clientInfo: { name: "subzero-test", version: "1.0.0" },
+    });
+    client.notify("notifications/initialized");
+
+    const raw = await client.request("tools/call", {
+      name: "delegate",
+      arguments: {
+        workdir,
+        tasks: [
+          { name: "alpha", task: "task-alpha" },
+          { name: "beta", task: "task-beta" },
+          { name: "gamma", task: "task-gamma" },
+          { name: "delta", task: "task-delta" },
+        ],
+      },
+    });
+    const result = ToolCallResultSchema.parse(raw);
+    expect(result.isError).toBeUndefined();
+    expect(maxInFlight).toBe(2);
+    expect(seenTasks.sort()).toEqual(["task-alpha", "task-beta", "task-delta", "task-gamma"]);
+    const text = result.content[0]?.text ?? "";
+    for (const name of ["alpha", "beta", "gamma", "delta"]) {
+      expect(text).toContain(`### ${name}`);
+      expect(text).toContain(`finished task-${name}`);
+    }
   });
 
   it("rolls back an edited transcript when the mock OpenAI server returns HTTP 400 and retries", async () => {

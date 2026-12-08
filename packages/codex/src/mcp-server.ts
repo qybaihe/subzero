@@ -12,6 +12,7 @@ import { collectAncestorPids, resolveDelegateWorkdir } from "./workdir.js";
 
 const DELEGATE_TOOL_DESCRIPTION =
   "Run a FreeHand-style minimal-loop coding subagent in an isolated session with a single bash tool, self-editable transcript, and per-turn meter. " +
+  "Pass task for one child or tasks (1-8 items) for parallel children; isolation=\"worktree\" runs in a detached git worktree and returns changes.patch, and max_duration_s caps wall time. " +
   "Pass the current workspace's absolute path in workdir when known; once the SessionStart hook is trusted, workdir is optional. " +
   "Returns the handoff summary and final [harness] meter line.";
 
@@ -47,6 +48,8 @@ function statusHeadline(status: SubzeroStopReason): string {
       return "Subzero stopped at max_turns";
     case "max_cost":
       return "Subzero stopped at max_cost_usd";
+    case "max_duration":
+      return "Subzero stopped at max_duration_s";
     case "aborted":
       return "Subzero aborted";
     case "refusal":
@@ -70,6 +73,7 @@ function isErrorStatus(status: SubzeroStopReason): boolean {
     case "bypassed_policy":
     case "max_turns":
     case "max_cost":
+    case "max_duration":
       return false;
     default: {
       const _exhaustive: never = status;
@@ -113,9 +117,11 @@ async function main(): Promise<void> {
   const server = await startStdioServer({
     cwd: defaultCwd,
     resolveModel: (modelOverride) => resolveModelConfig({ modelOverride }).mcp,
-    createExecBash: (workdir) =>
+    resolveWorkdir: (requestedWorkdir) =>
+      resolveDelegateWorkdir({ requestedWorkdir, serverCwd, ancestorPids }),
+    createExecBash: (effectiveWorkdir) =>
       createCodexSandboxExecutor({
-        workdir: resolveDelegateWorkdir({ requestedWorkdir: workdir, serverCwd, ancestorPids }),
+        workdir: parseWorkdir(effectiveWorkdir),
         codexBin: resolveCodexBinary(),
       }),
     sessionDirFor: () => join(tmpdir(), "subzero-codex", randomUUID()),

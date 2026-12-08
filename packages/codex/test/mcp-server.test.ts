@@ -69,7 +69,7 @@ describe("Subzero MCP stdio server", () => {
     const init = await client.initialize();
     expect(init).toMatchObject({
       protocolVersion: "2025-06-18",
-      serverInfo: { name: "subzero", version: "0.1.0" },
+      serverInfo: { name: "subzero", version: "0.2.0" },
     });
 
     const list = await client.request("tools/list");

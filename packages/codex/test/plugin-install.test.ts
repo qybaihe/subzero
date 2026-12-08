@@ -71,7 +71,7 @@ describeWithCodex("Codex plugin registration", () => {
     const installed = z
       .object({
         pluginId: z.literal("subzero@subzero-local"),
-        version: z.literal("0.1.0"),
+        version: z.literal("0.2.0"),
         installedPath: z.string(),
       })
       .parse(JSON.parse((await execFileAsync(bin, ["plugin", "add", "subzero@subzero-local", "--json"], { env })).stdout));

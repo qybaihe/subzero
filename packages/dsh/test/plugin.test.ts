@@ -23,7 +23,7 @@ describe("@subzero/dsh plugin", () => {
     const manifest = z
       .object({
         name: z.literal("@subzero/dsh"),
-        version: z.literal("0.1.0"),
+        version: z.literal("0.2.0"),
         type: z.literal("module"),
         dsh: z.object({ bundle: z.object({ patch: z.literal("./cordis.patch.yml") }) }),
         exports: z.record(z.string(), z.unknown()),

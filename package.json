@@ -1,6 +1,6 @@
 {
   "name": "subzero",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Calm above the surface. Zero-bloat subagents below. Minimal single-shell subagents for DeepSeek Harness, Pi, Kimi Code, and OpenAI Codex.",
   "private": true,
   "type": "module",

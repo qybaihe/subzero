@@ -1,6 +1,6 @@
 {
   "name": "@subzero/codex",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Zero-bloat sandboxed subagent plugin for OpenAI Codex, powered by @subzero/core.",
   "license": "MIT",
   "type": "module",

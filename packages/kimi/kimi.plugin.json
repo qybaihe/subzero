@@ -1,6 +1,6 @@
 {
   "name": "subzero",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Calm above the surface, zero-bloat subagents below. Routes Kimi Code subagent delegations onto a single-shell, self-pruning TypeScript engine with live per-turn metering.",
   "license": "MIT",
   "agents": "./agents/",

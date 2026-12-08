@@ -4,6 +4,25 @@ All notable changes to Subzero are documented in this file.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-08
+
+### Added
+
+- **Detached Git worktree isolation (`isolation: "worktree"`)** across `@subzero/core`, `@subzero/pi`, `@subzero/mcp`, `@subzero/kimi`, and `@subzero/codex`: parallel subagents run in isolated worktrees, automatically clean up unmodified checkouts, and export binary-safe unified patches (`changes.patch`) plus changed file lists when modified.
+- **Unified concurrency semaphore and MCP batch delegation**: `@subzero/core` exports abort-aware FIFO `createSemaphore` and `mapWithConcurrencyLimit`; `@subzero/mcp` adds parallel `tasks` batches (1 to 8 tasks) bounded by `SUBZERO_MAX_CONCURRENCY` (default `4`).
+- **Resilient provider HTTP retries and SSE stream idle timeouts** in `@subzero/mcp`: exponential backoff on transient `408`/`429`/`5xx` and network errors (`SUBZERO_MAX_RETRIES`, `Retry-After` support) without delaying HTTP `400` transcript rollbacks, plus configurable SSE chunk idle timeouts (`SUBZERO_STREAM_IDLE_TIMEOUT_MS`, default `300000`).
+- **Live MCP progress notifications and wall-clock budgets**: `@subzero/mcp` emits `notifications/progress` on turn start, bash start, and `[harness]` meter updates when `_meta.progressToken` is supplied; all hosts support hard wall-clock caps (`maxDurationS` / `max_duration_s`) and clamp per-call `timeout_s` to the remaining budget.
+- **Multi-call `transcript.json` synchronization and 7-day session TTL GC**: `@subzero/core` syncs mid-turn transcript edits across multiple `bash` calls in a single turn and prunes stale session directories older than 7 days (`pruneStaleSessions`).
+
+### Fixed
+
+- **Cross-host `auto` capability routing alignment**: `@subzero/mcp` now defaults to frontier models (`gpt-6-astra` / `claude-opus-4-6`) instead of `claude-sonnet-4-5` and marks standalone `bypassed_policy` outcomes as actionable errors; `@subzero/kimi`'s `PreToolUse` hook now matches `:` / `_` model boundaries and passes known lower-tier models straight to native `Agent`; `@subzero/pi` honors `SUBZERO_POLICY` and defaults to `auto`.
+- **Child shell secret scrubbing in `@subzero/pi`**: child bash processes now scrub `*_KEY`, `*_TOKEN`, `*_SECRET`, and `DATABASE_URL` environment variables by default (`SUBZERO_BASH_INHERIT_SECRETS=1` overrides), matching `@subzero/mcp` and `@subzero/codex`.
+
+### Documentation
+
+- Rewrote `README.md` and `docs/readme/README_zh.md` with literal mechanics, a 5-host capability matrix, configuration reference, Codex API-key prerequisites, and median (`p50`) + uncached-input benchmark breakdowns; added `packages/core/README.md` and `packages/mcp/README.md`.
+
 ## [0.1.0] - 2026-12-04
 
 ### Added

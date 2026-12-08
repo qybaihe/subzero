@@ -32,7 +32,7 @@ import type { FetchLike } from "./http.js";
 import { createCallModel } from "./providers/index.js";
 
 export const MCP_SERVER_NAME = "subzero";
-export const MCP_SERVER_VERSION = "0.1.0";
+export const MCP_SERVER_VERSION = "0.2.0";
 
 export const DelegateTaskItemSchema = z.object({
   name: z.string().trim().min(1).optional().describe("Optional label for this child task"),

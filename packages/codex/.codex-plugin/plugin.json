@@ -1,6 +1,6 @@
 {
   "name": "subzero",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Calm above the surface, zero-bloat subagents below. Executes delegated Codex tasks unattended inside codex sandbox on a single shell with self-pruning memory and live metering.",
   "skills": "./skills",
   "mcpServers": "./.mcp.json",

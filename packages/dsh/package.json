@@ -1,6 +1,6 @@
 {
   "name": "@subzero/dsh",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "High-efficiency single-shell subagent engine for DeepSeek Harness, powered by @subzero/core.",
   "license": "MIT",
   "type": "module",

@@ -40,7 +40,7 @@ describe("Codex plugin assets", () => {
     const pkg = z
       .object({
         name: z.literal("@subzero/codex"),
-        version: z.literal("0.1.0"),
+        version: z.literal("0.2.0"),
         type: z.literal("module"),
         files: z.array(z.string()),
         dependencies: z.object({
@@ -63,7 +63,7 @@ describe("Codex plugin assets", () => {
     const manifest = z
       .object({
         name: z.literal("subzero"),
-        version: z.literal("0.1.0"),
+        version: z.literal("0.2.0"),
         description: z.string().min(1),
         skills: z.literal("./skills"),
         mcpServers: z.literal("./.mcp.json"),

@@ -8,7 +8,7 @@ Your only tool is bash(command, timeout_s, description). It returns combined std
 
 Your editable context is stored at {transcript_path}, with a how_to_edit schema guide. You can shorten, remove, or reorganize items to keep context focused; valid edits apply on the next call, and current-turn results are preserved. To view an image, add an image content part to {transcript_path}.
 
-After each turn, the harness appends one line with the turn number, context size, tokens and cost so far, and elapsed time. When the task is done, reply without calling a tool: that reply ends your run and returns to the parent agent, so state what was produced and where.`;
+After each turn, the harness appends one line with the turn number, context size, tokens and cost so far, and elapsed time. When the task is done, verify any requested files on disk are complete, then reply without calling a tool: that reply ends your run and returns to the parent agent, so state what was produced and where.`;
 
 export function renderSystemPrompt(transcriptPath: string): string {
   return SUBZERO_SYSTEM_PROMPT.replaceAll(TRANSCRIPT_PATH_PLACEHOLDER, transcriptPath);

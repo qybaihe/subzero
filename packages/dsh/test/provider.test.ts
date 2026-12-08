@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { LlmError } from "@deepseek-ai/dsh-llm";
@@ -7,7 +7,7 @@ import type { ResolvedSubagentStartRequest } from "@deepseek-ai/dsh-subagent";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BASH_TOOL_SCHEMA } from "@subzero/core";
 import type { SubzeroResult } from "@subzero/core";
-import { Config } from "../src/config.js";
+import { Config, toSubzeroConfig } from "../src/config.js";
 import { parseReasoningEffortId } from "../src/ids.js";
 import { SubzeroSubagentProvider, mapStopReason, subzeroResultToSubagentResult } from "../src/provider.js";
 import { limitSubagentDiagnostic } from "../src/settlement.js";
@@ -292,12 +292,63 @@ describe("SubzeroSubagentProvider", () => {
     await run.dispose();
   });
 
+  it("maps max_duration with diagnostic output when maxDurationS is exceeded", async () => {
+    harness = await createTestHarness({
+      shellHandler: runRealBash,
+      script: (_options, index) =>
+        fromChunks(bashChunks([{ callId: `slow-${index}`, command: "sleep 5", timeout_s: 30 }])),
+    });
+    const provider = new SubzeroSubagentProvider(harness.ctx, Config.parse({ maxDurationS: 1 }));
+    const run = await provider.start(makeRequest(harness));
+    const result = await run.result;
+
+    expect(result.stopReason).toBe("max_duration");
+    expect(result.diagnostic).toBe("max_duration_s=1 reached");
+    expect(textOf(result.output)[0]).toBe("max_duration_s=1 reached");
+    expect(harness.shell.executeCalls[0]?.timeoutMs).toBe(1_000);
+    expect(harness.adapter.calls).toHaveLength(1);
+    await run.dispose();
+  }, 10_000);
+
+  it("validates and forwards maxDurationS in plugin config", () => {
+    expect(() => Config.parse({ maxDurationS: 0 })).toThrow();
+    expect(() => Config.parse({ maxDurationS: 1.5 })).toThrow();
+    expect(() => Config.parse({ maxDurationS: 86401 })).toThrow();
+    const parsed = Config.parse({ maxDurationS: 45 });
+    expect(toSubzeroConfig(parsed, "/tmp/work", "/tmp/session").maxDurationS).toBe(45);
+  });
+
+  it("prunes stale dsh session directories on start while keeping the active child session", async () => {
+    const sessionsRoot = join(tmpdir(), "subzero-dsh");
+    const staleDir = join(sessionsRoot, "stale-dsh-session-for-test");
+    mkdirSync(staleDir, { recursive: true });
+    writeFileSync(join(staleDir, "transcript.json"), "{}");
+    const staleDate = new Date(Date.now() - 30 * 24 * 60 * 60 * 1_000);
+    utimesSync(join(staleDir, "transcript.json"), staleDate, staleDate);
+    utimesSync(staleDir, staleDate, staleDate);
+
+    try {
+      harness = await createTestHarness();
+      const provider = new SubzeroSubagentProvider(harness.ctx, Config.parse({}));
+      const run = await provider.start(makeRequest(harness));
+      const result = await run.result;
+      expect(result.stopReason).toBe("completed");
+      expect(existsSync(staleDir)).toBe(false);
+      expect(existsSync(join(sessionsRoot, run.id, "transcript.json"))).toBe(true);
+      await run.dispose();
+      rmSync(join(sessionsRoot, run.id), { recursive: true, force: true });
+    } finally {
+      rmSync(staleDir, { recursive: true, force: true });
+    }
+  });
+
   it("maps every SubzeroStopReason and caps diagnostics at 4096 UTF-8 bytes", () => {
     expect(mapStopReason("completed")).toBe("completed");
     expect(mapStopReason("aborted")).toBe("aborted");
     expect(mapStopReason("refusal")).toBe("refusal");
     expect(mapStopReason("max_turns")).toBe("max_turns");
     expect(mapStopReason("max_cost")).toBe("max_cost");
+    expect(mapStopReason("max_duration")).toBe("max_duration");
     expect(mapStopReason("error")).toBe("error");
     expect(mapStopReason("bypassed_policy")).toBe("error");
 

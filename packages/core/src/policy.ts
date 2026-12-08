@@ -36,6 +36,9 @@ export const MODEL_CAPABILITY_TIERS: readonly ModelTierRule[] = [
       "deepseek-r1",
       "kimi-k3.1-pro",
       "kimi-k3",
+      "coding-model-pro",
+      "coding-model-1207",
+      "kimi-k2.5",
     ],
   },
   {

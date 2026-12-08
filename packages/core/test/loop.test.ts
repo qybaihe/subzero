@@ -3,7 +3,9 @@ import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { promisify } from "node:util";
 import { afterEach, describe, expect, it } from "vitest";
 import {
+  DEFAULT_TIMEOUT_S,
   ModelCallError,
+  parseTimeoutSeconds,
   parseTranscriptJson,
   runSubzero,
   truncateMiddle,
@@ -120,6 +122,166 @@ describe("runSubzero", () => {
     expect(validateTranscriptPairs(transcript)).toEqual({ valid: true });
     expect(transcript.some((item) => item.type === "tool_result" && item.callId === "c1")).toBe(true);
     expect(transcript.some((item) => item.type === "tool_result" && item.callId === "c2")).toBe(true);
+  });
+
+  it("enforces maxDurationS before a turn, clamps bash timeout_s to remaining budget, and stops after tools", async () => {
+    const dirs = setup();
+    let clock = 0;
+    const host = createFakeHost({
+      now: () => {
+        clock += 100;
+        return clock;
+      },
+      callModel: () => bashCallResponse([{ callId: "c1", command: "sleep 30", timeout_s: 120 }]),
+      execBash: () => {
+        clock += 2_500;
+        return { type: "exited", output: "finished work", exitCode: 0 };
+      },
+    });
+
+    const result = await runSubzero({
+      host,
+      config: {
+        workdir: dirs.workdir,
+        sessionDir: dirs.sessionDir,
+        maxDurationS: parseTimeoutSeconds(3, DEFAULT_TIMEOUT_S),
+      },
+      task: "long task",
+    });
+
+    expect(result.status).toBe("max_duration");
+    expect(result.summary).toBe("max_duration_s=3 reached");
+    expect(host.bashRequests[0]?.timeoutS).toBeLessThanOrEqual(3);
+    expect(host.modelRequests).toHaveLength(1);
+    const transcript = readTranscript(result);
+    expect(validateTranscriptPairs(transcript)).toEqual({ valid: true });
+    expect(transcript.some((item) => item.type === "tool_result" && item.output.includes("finished work"))).toBe(true);
+  });
+
+  it("clamps each subsequent bash call to the remaining wall-clock budget", async () => {
+    const dirs = setup();
+    let clock = 0;
+    const host = createFakeHost({
+      now: () => clock,
+      callModel: (_request, index) =>
+        index === 0
+          ? bashCallResponse([
+              { callId: "c1", command: "first" },
+              { callId: "c2", command: "second", timeout_s: 60 },
+            ])
+          : textResponse("done"),
+      execBash: () => {
+        clock += 1_600;
+        return { type: "exited", output: "ok", exitCode: 0 };
+      },
+    });
+
+    const result = await runSubzero({
+      host,
+      config: {
+        workdir: dirs.workdir,
+        sessionDir: dirs.sessionDir,
+        maxDurationS: parseTimeoutSeconds(3, DEFAULT_TIMEOUT_S),
+      },
+      task: "two calls",
+    });
+
+    expect(result.status).toBe("max_duration");
+    expect(host.bashRequests.map((req) => req.timeoutS)).toEqual([3, 2]);
+  });
+
+  it("returns max_duration before starting a model call when the budget is already exhausted", async () => {
+    const dirs = setup();
+    let ticks = 0;
+    const host = createFakeHost({
+      now: () => (ticks++ === 0 ? 0 : 5_000),
+      callModel: () => textResponse("should not run"),
+    });
+
+    const result = await runSubzero({
+      host,
+      config: {
+        workdir: dirs.workdir,
+        sessionDir: dirs.sessionDir,
+        maxDurationS: parseTimeoutSeconds(1, DEFAULT_TIMEOUT_S),
+      },
+      task: "expired",
+    });
+
+    expect(result.status).toBe("max_duration");
+    expect(result.summary).toBe("max_duration_s=1 reached");
+    expect(host.modelRequests).toHaveLength(0);
+  });
+
+  it("syncs transcript.json edits between multiple tool calls in the same model turn", async () => {
+    const dirs = setup();
+    let diskAtSecondCall: TranscriptItem[] = [];
+    const host = createFakeHost({
+      callModel: (_request, index) =>
+        index === 0
+          ? bashCallResponse([
+              { callId: "c1", command: "edit transcript" },
+              { callId: "c2", command: "read transcript" },
+            ])
+          : textResponse("done"),
+      execBash: (request) => {
+        if (request.command === "edit transcript") {
+          writeFileSync(
+            `${dirs.sessionDir}/transcript.json`,
+            JSON.stringify({ items: [{ type: "message", role: "user", content: "shortened by call 1" }] }),
+          );
+          return { type: "exited", output: "edited", exitCode: 0 };
+        }
+        diskAtSecondCall = parseTranscriptJson(readFileSync(`${dirs.sessionDir}/transcript.json`, "utf8"));
+        return { type: "exited", output: "saw shortened", exitCode: 0 };
+      },
+    });
+
+    const result = await runSubzero({
+      host,
+      config: { workdir: dirs.workdir, sessionDir: dirs.sessionDir, meter: false },
+      task: "original very long task",
+    });
+
+    expect(result.status).toBe("completed");
+    expect(diskAtSecondCall[0]).toEqual({ type: "message", role: "user", content: "shortened by call 1" });
+    expect(validateTranscriptPairs(diskAtSecondCall)).toEqual({ valid: true });
+    const transcript = readTranscript(result);
+    expect(validateTranscriptPairs(transcript)).toEqual({ valid: true });
+    expect(transcript[0]).toEqual({ type: "message", role: "user", content: "shortened by call 1" });
+    expect(
+      transcript.some((item) => item.type === "tool_result" && item.callId === "c1" && item.output.includes("edited")),
+    ).toBe(true);
+    expect(
+      transcript.some(
+        (item) => item.type === "tool_result" && item.callId === "c2" && item.output.includes("saw shortened"),
+      ),
+    ).toBe(true);
+  });
+
+  it("stops on max_duration after an incomplete model response exhausts the wall-clock budget", async () => {
+    const dirs = setup();
+    let clock = 0;
+    const host = createFakeHost({
+      now: () => clock,
+      callModel: () => {
+        clock += 2_000;
+        return { type: "incomplete", items: [], usage: makeUsage() };
+      },
+    });
+
+    const result = await runSubzero({
+      host,
+      config: {
+        workdir: dirs.workdir,
+        sessionDir: dirs.sessionDir,
+        maxDurationS: parseTimeoutSeconds(2, DEFAULT_TIMEOUT_S),
+      },
+      task: "cut off",
+    });
+
+    expect(result.status).toBe("max_duration");
+    expect(host.modelRequests).toHaveLength(1);
   });
 
   it("middle-truncates long bash output and saves the full output under log/outputs", async () => {

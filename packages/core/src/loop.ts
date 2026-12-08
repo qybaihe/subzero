@@ -256,7 +256,16 @@ export async function runSubzero(options: SubzeroRunOptions): Promise<SubzeroRes
     } catch (error) {
       return { output: `bash: invalid arguments (${errorMessage(error)})`, aborted: false };
     }
-    const timeoutS = parseTimeoutSeconds(params.timeout_s, defaultTimeoutS);
+    const requestedTimeoutS = parseTimeoutSeconds(params.timeout_s, defaultTimeoutS);
+    const remainingMs =
+      config.maxDurationS === undefined ? undefined : config.maxDurationS * 1_000 - (now() - startedAt);
+    const timeoutS =
+      remainingMs === undefined
+        ? requestedTimeoutS
+        : parseTimeoutSeconds(
+            Math.min(requestedTimeoutS, Math.max(1, Math.ceil(remainingMs / 1_000))),
+            defaultTimeoutS,
+          );
     const toolStartedAt = now();
     emit({ type: "tool_start", callId, command: params.command, timeoutS, description: params.description });
     let result: BashResult;
@@ -310,6 +319,9 @@ export async function runSubzero(options: SubzeroRunOptions): Promise<SubzeroRes
     }
     if (config.maxCostUsd !== undefined && costKnown && totalCostUsd >= config.maxCostUsd) {
       return finish("max_cost", `max_cost_usd=${config.maxCostUsd} reached`);
+    }
+    if (config.maxDurationS !== undefined && now() - startedAt >= config.maxDurationS * 1_000) {
+      return finish("max_duration", `max_duration_s=${config.maxDurationS} reached`);
     }
 
     turns += 1;
@@ -405,6 +417,10 @@ export async function runSubzero(options: SubzeroRunOptions): Promise<SubzeroRes
       if (execution.aborted) {
         abortedDuringTools = true;
       }
+      if (calls.length > 1 && callIndex < calls.length - 1 && !abortedDuringTools) {
+        items = applyEditCheck(items, store.checkForEdit(items), "mid_turn");
+        store.saveEditablePrefix(items);
+      }
     }
 
     items = applyEditCheck(items, store.checkForEdit(items), "mid_turn");
@@ -435,6 +451,9 @@ export async function runSubzero(options: SubzeroRunOptions): Promise<SubzeroRes
     }
     if (calls.length === 0 && response.type !== "incomplete") {
       return finish("completed", replyText);
+    }
+    if (config.maxDurationS !== undefined && now() - startedAt >= config.maxDurationS * 1_000) {
+      return finish("max_duration", `max_duration_s=${config.maxDurationS} reached`);
     }
   }
 }

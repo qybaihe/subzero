@@ -13,7 +13,7 @@ import type {
   SubagentRun,
   SubagentStopReason,
 } from "@deepseek-ai/dsh-subagent";
-import { runSubzero } from "@subzero/core";
+import { pruneStaleSessions, runSubzero } from "@subzero/core";
 import type { ModelRoute, SubzeroEvent, SubzeroHost, SubzeroResult, SubzeroStopReason } from "@subzero/core";
 import type { DshPluginConfig } from "./config.js";
 import { toSubzeroConfig } from "./config.js";
@@ -28,6 +28,7 @@ declare module "@deepseek-ai/dsh-subagent" {
   interface SubagentStopReasonMap {
     max_turns: "max_turns";
     max_cost: "max_cost";
+    max_duration: "max_duration";
   }
 }
 
@@ -50,6 +51,8 @@ export function mapStopReason(status: SubzeroStopReason): SubagentStopReason {
       return "max_turns";
     case "max_cost":
       return "max_cost";
+    case "max_duration":
+      return "max_duration";
     case "error":
     case "bypassed_policy":
       return "error";
@@ -75,6 +78,7 @@ export function subzeroResultToSubagentResult(
     result.status === "error" ||
     result.status === "max_turns" ||
     result.status === "max_cost" ||
+    result.status === "max_duration" ||
     result.status === "bypassed_policy";
   return {
     output,
@@ -99,7 +103,14 @@ export class SubzeroSubagentProvider implements SubagentProvider {
     request.signal.throwIfAborted();
     const childSessionId = parseSessionId(randomUUID());
     const cwd = request.cwd ?? request.parent.session.header.cwd ?? process.cwd();
-    const sessionDir = join(tmpdir(), "subzero-dsh", childSessionId);
+    const sessionsRoot = join(tmpdir(), "subzero-dsh");
+    try {
+      pruneStaleSessions(sessionsRoot, { excludeNames: new Set([childSessionId]) });
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      this.ctx.logger.warn(`subzero: stale session prune failed: ${detail}`);
+    }
+    const sessionDir = join(sessionsRoot, childSessionId);
     mkdirSync(sessionDir, { recursive: true });
 
     const resolvedRoute = resolveChildRoute(request.parent, request.agentOptions);

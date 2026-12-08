@@ -113,6 +113,7 @@ export interface SubzeroConfig {
   readonly workdir: string;
   readonly sessionDir: string;
   readonly defaultTimeoutS?: TimeoutSeconds;
+  readonly maxDurationS?: TimeoutSeconds;
   readonly maxTurns?: number;
   readonly maxCostUsd?: number;
   readonly maxToolOutputChars?: number;
@@ -145,6 +146,7 @@ export type SubzeroStopReason =
   | "aborted"
   | "max_turns"
   | "max_cost"
+  | "max_duration"
   | "refusal"
   | "error"
   | "bypassed_policy";

@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import type { Dirent } from "node:fs";
+import { lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { parseTranscriptJson, TranscriptParseError } from "./schema.js";
 import type { TranscriptItem } from "./schema.js";
@@ -7,6 +8,7 @@ import type { TranscriptItem } from "./schema.js";
 export const TRANSCRIPT_FILE_NAME = "transcript.json";
 export const LAST_GOOD_FILE_NAME = "transcript.last_good.json";
 export const OUTPUTS_DIR_NAME = "log/outputs";
+export const DEFAULT_SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1_000;
 
 export const HOW_TO_EDIT_TRANSCRIPT = [
   'Edit "items" to remove, shorten, or reorganize context. Valid edits apply on the next model call; items produced in the current turn are appended after your edit.',
@@ -137,6 +139,84 @@ function isMissingFile(error: unknown): boolean {
   return error instanceof Error && "code" in error && error.code === "ENOENT";
 }
 
+function hasFsCode(error: unknown, codes: readonly string[]): boolean {
+  return (
+    error instanceof Error &&
+    "code" in error &&
+    typeof error.code === "string" &&
+    codes.includes(error.code)
+  );
+}
+
+function sessionMtimeMs(sessionDir: string): number | undefined {
+  const transcriptPath = join(sessionDir, TRANSCRIPT_FILE_NAME);
+  try {
+    const stat = statSync(transcriptPath);
+    if (stat.isFile()) {
+      return stat.mtimeMs;
+    }
+  } catch (error) {
+    if (!hasFsCode(error, ["ENOENT", "ENOTDIR", "EACCES"])) {
+      throw error;
+    }
+  }
+  try {
+    statSync(join(sessionDir, ".state"));
+    return statSync(sessionDir).mtimeMs;
+  } catch (error) {
+    if (hasFsCode(error, ["ENOENT", "ENOTDIR", "EACCES"])) {
+      return undefined;
+    }
+    throw error;
+  }
+}
+
+export function pruneStaleSessions(
+  sessionsRoot: string,
+  options: {
+    readonly maxAgeMs?: number;
+    readonly nowMs?: number;
+    readonly excludeNames?: ReadonlySet<string>;
+  } = {},
+): number {
+  const maxAgeMs = options.maxAgeMs ?? DEFAULT_SESSION_TTL_MS;
+  const cutoffMs = (options.nowMs ?? Date.now()) - maxAgeMs;
+  let entries: Dirent[];
+  try {
+    entries = readdirSync(sessionsRoot, { withFileTypes: true });
+  } catch (error) {
+    if (hasFsCode(error, ["ENOENT", "ENOTDIR", "EACCES"])) {
+      return 0;
+    }
+    throw error;
+  }
+
+  let removed = 0;
+  for (const entry of entries) {
+    if (options.excludeNames?.has(entry.name) || (!entry.isDirectory() && !entry.isSymbolicLink())) {
+      continue;
+    }
+    const dirPath = join(sessionsRoot, entry.name);
+    try {
+      const stat = lstatSync(dirPath);
+      if (!stat.isDirectory() || stat.isSymbolicLink()) {
+        continue;
+      }
+      const mtimeMs = sessionMtimeMs(dirPath);
+      if (mtimeMs === undefined || mtimeMs >= cutoffMs) {
+        continue;
+      }
+      rmSync(dirPath, { recursive: true, force: true });
+      removed += 1;
+    } catch (error) {
+      if (!hasFsCode(error, ["ENOENT", "ENOTDIR", "EACCES"])) {
+        throw error;
+      }
+    }
+  }
+  return removed;
+}
+
 export type TranscriptEditCheck =
   | { readonly kind: "unchanged"; readonly items: TranscriptItem[] }
   | {
@@ -176,6 +256,12 @@ export class FileTranscriptStore {
     writeFileAtomic(this.transcriptPath, raw);
     this.savedSha256 = sha256Hex(raw);
     this.turnTailStart = items.length;
+  }
+
+  saveEditablePrefix(items: readonly TranscriptItem[]): void {
+    const raw = serializeTranscript(items.slice(0, this.turnTailStart));
+    writeFileAtomic(this.transcriptPath, raw);
+    this.savedSha256 = sha256Hex(raw);
   }
 
   markAccepted(items: readonly TranscriptItem[]): void {
@@ -248,7 +334,9 @@ export class FileTranscriptStore {
 
     const tail = currentItems.slice(this.turnTailStart);
     const nextItems = [...editedItems, ...tail];
-    const combinedCheck = validateTranscriptPairs(nextItems);
+    const combinedCheck = validateTranscriptPairs(
+      repairToolPairs(nextItems, "[harness] pending tool call"),
+    );
     if (!combinedCheck.valid) {
       return {
         kind: "rejected",
@@ -260,7 +348,10 @@ export class FileTranscriptStore {
     const beforeItems = currentItems.length;
     this.turnTailStart = editedItems.length;
     if (!this.unacceptedEdit) {
-      this.rollbackSnapshot = [...currentItems];
+      this.rollbackSnapshot = repairToolPairs(
+        currentItems,
+        "[harness] no result: the transcript was rolled back before this tool call completed",
+      );
     }
     this.unacceptedEdit = true;
     return {

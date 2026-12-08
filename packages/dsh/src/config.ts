@@ -12,6 +12,13 @@ export const Config = z.object({
     .max(86400)
     .refine(isTimeoutSeconds, "defaultTimeoutS must be an integer between 1 and 86400 seconds")
     .optional(),
+  maxDurationS: z
+    .number()
+    .int()
+    .min(1)
+    .max(86400)
+    .refine(isTimeoutSeconds, "maxDurationS must be an integer between 1 and 86400 seconds")
+    .optional(),
   maxTurns: z.number().int().min(1).max(100_000).optional(),
   maxCostUsd: z.number().positive().optional(),
   maxToolOutputChars: z.number().int().min(1).max(10_000_000).optional(),
@@ -48,6 +55,7 @@ export function toSubzeroConfig(config: DshPluginConfig, workdir: string, sessio
     sessionDir,
     meter: config.meter,
     ...(config.defaultTimeoutS === undefined ? {} : { defaultTimeoutS: config.defaultTimeoutS }),
+    ...(config.maxDurationS === undefined ? {} : { maxDurationS: config.maxDurationS }),
     ...(config.maxTurns === undefined ? {} : { maxTurns: config.maxTurns }),
     ...(config.maxCostUsd === undefined ? {} : { maxCostUsd: config.maxCostUsd }),
     ...(config.maxToolOutputChars === undefined ? {} : { maxToolOutputChars: config.maxToolOutputChars }),

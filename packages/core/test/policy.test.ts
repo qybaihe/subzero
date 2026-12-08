@@ -15,6 +15,9 @@ describe("decidePolicy", () => {
       "deepseek-reasoner",
       "kimi-k3",
       "kimi-k3.1-pro",
+      "coding-model-pro",
+      "coding-model-1207",
+      "kimi-k2.5",
     ];
     for (const model of frontier) {
       expect(decidePolicy({ provider: "test", model })).toEqual({ use: true, reason: "frontier_model" });
@@ -42,6 +45,7 @@ describe("decidePolicy", () => {
     expect(decidePolicy({ provider: "openai", model: "openai/gpt-6-astra-2026-12-01" }).use).toBe(true);
     expect(decidePolicy({ provider: "deepseek", model: "deepseek/deepseek-v4-pro-0928" }).use).toBe(true);
     expect(decidePolicy({ provider: "moonshot", model: "kimi-k3.1-pro-20261201" }).use).toBe(true);
+    expect(decidePolicy({ provider: "test", model: "vendor/coding-model-pro-1124" }).use).toBe(true);
   });
 
   it("defaults unknown models to enabled with unknown_model_default", () => {

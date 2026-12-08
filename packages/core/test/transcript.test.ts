@@ -1,9 +1,11 @@
-import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
+  DEFAULT_SESSION_TTL_MS,
   FileTranscriptStore,
   parseTranscriptJson,
+  pruneStaleSessions,
   repairToolPairs,
   serializeTranscript,
   validateTranscriptPairs,
@@ -180,5 +182,90 @@ describe("FileTranscriptStore", () => {
     const repaired = repairToolPairs(broken, "[aborted]");
     expect(validateTranscriptPairs(repaired)).toEqual({ valid: true });
     expect(repaired.at(-1)).toEqual({ type: "tool_result", callId: "c2", output: "[aborted]" });
+  });
+});
+
+describe("pruneStaleSessions", () => {
+  const tempDirs: string[] = [];
+  afterEach(() => {
+    for (const dir of tempDirs.splice(0)) {
+      removeTempDir(dir);
+    }
+  });
+
+  const makeRoot = (): string => {
+    const root = createTempDir("subzero-gc-");
+    tempDirs.push(root);
+    return root;
+  };
+
+  it("exports a 7-day default TTL", () => {
+    expect(DEFAULT_SESSION_TTL_MS).toBe(7 * 24 * 60 * 60 * 1_000);
+  });
+
+  it("returns 0 when sessionsRoot does not exist", () => {
+    expect(pruneStaleSessions(join(makeRoot(), "missing"))).toBe(0);
+  });
+
+  it("removes only stale Subzero session directories, skipping fresh, excluded, non-session, and symlink entries", () => {
+    const root = makeRoot();
+    const nowMs = 1_800_000_000_000;
+    const staleTime = new Date(nowMs - 10 * 24 * 60 * 60 * 1_000);
+    const freshTime = new Date(nowMs - 1_000);
+
+    const staleTranscript = join(root, "stale-transcript");
+    mkdirSync(staleTranscript);
+    writeFileSync(join(staleTranscript, "transcript.json"), "{}");
+    utimesSync(staleTranscript, staleTime, staleTime);
+
+    const staleState = join(root, "stale-state");
+    mkdirSync(staleState);
+    mkdirSync(join(staleState, ".state"));
+    utimesSync(staleState, staleTime, staleTime);
+
+    const freshTranscript = join(root, "fresh-transcript");
+    mkdirSync(freshTranscript);
+    writeFileSync(join(freshTranscript, "transcript.json"), "{}");
+    utimesSync(freshTranscript, freshTime, freshTime);
+    utimesSync(join(freshTranscript, "transcript.json"), freshTime, freshTime);
+
+    const excluded = join(root, "excluded");
+    mkdirSync(excluded);
+    writeFileSync(join(excluded, "transcript.json"), "{}");
+    utimesSync(excluded, staleTime, staleTime);
+
+    const plainDir = join(root, "plain");
+    mkdirSync(plainDir);
+    utimesSync(plainDir, staleTime, staleTime);
+
+    const outside = createTempDir("subzero-gc-outside-");
+    tempDirs.push(outside);
+    writeFileSync(join(outside, "transcript.json"), "{}");
+    utimesSync(join(outside, "transcript.json"), staleTime, staleTime);
+    symlinkSync(outside, join(root, "linked"));
+
+    const removed = pruneStaleSessions(root, { nowMs, excludeNames: new Set(["excluded"]) });
+
+    expect(removed).toBe(2);
+    expect(existsSync(staleTranscript)).toBe(false);
+    expect(existsSync(staleState)).toBe(false);
+    expect(existsSync(freshTranscript)).toBe(true);
+    expect(existsSync(excluded)).toBe(true);
+    expect(existsSync(plainDir)).toBe(true);
+    expect(existsSync(join(root, "linked"))).toBe(true);
+    expect(existsSync(outside)).toBe(true);
+  });
+
+  it("honors a custom maxAgeMs boundary", () => {
+    const root = makeRoot();
+    const nowMs = 100_000;
+    const session = join(root, "custom");
+    mkdirSync(session);
+    writeFileSync(join(session, "transcript.json"), "{}");
+    const mtime = new Date(nowMs - 5_001);
+    utimesSync(join(session, "transcript.json"), mtime, mtime);
+    utimesSync(session, mtime, mtime);
+    expect(pruneStaleSessions(root, { maxAgeMs: 10_000, nowMs })).toBe(0);
+    expect(pruneStaleSessions(root, { maxAgeMs: 5_000, nowMs })).toBe(1);
   });
 });

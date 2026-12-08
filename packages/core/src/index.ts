@@ -7,3 +7,5 @@ export * from "./policy.js";
 export * from "./transcript.js";
 export * from "./meter.js";
 export * from "./loop.js";
+export * from "./concurrency.js";
+export * from "./worktree.js";

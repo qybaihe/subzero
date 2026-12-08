@@ -8,6 +8,7 @@ describe("SUBZERO_SYSTEM_PROMPT", () => {
     expect(words.length).toBeLessThanOrEqual(235);
     expect(SUBZERO_SYSTEM_PROMPT).toContain("{transcript_path}");
     expect(SUBZERO_SYSTEM_PROMPT).toContain("reply without calling a tool");
+    expect(SUBZERO_SYSTEM_PROMPT).toContain("verify any requested files on disk are complete");
     expect(SUBZERO_SYSTEM_PROMPT).toContain("what was produced and where");
     expect(SUBZERO_SYSTEM_PROMPT.toLowerCase()).not.toContain("always run");
     expect(SUBZERO_SYSTEM_PROMPT.toLowerCase()).not.toContain("step 1");

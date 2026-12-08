@@ -165,7 +165,7 @@ export function createPiBashExecutor(options: PiBashExecutorOptions): SubzeroHos
           truncated = true;
         }
       }
-      if (exited) {
+      if (exited && isProcessGroupAlive(childPid)) {
         armPostExitTimer();
       }
     };
@@ -303,7 +303,7 @@ export function createPiBashExecutor(options: PiBashExecutorOptions): SubzeroHos
         exitSignal = signalName;
         syncWatchers();
         maybeFinalize();
-        if (!settled) {
+        if (!settled && isProcessGroupAlive(childPid)) {
           arm();
         }
       });

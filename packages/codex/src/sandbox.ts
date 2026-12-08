@@ -283,7 +283,9 @@ export function runSandboxedBash(options: {
         settleFromExit();
         return;
       }
-      postExitTimer = setTimeout(settleFromExit, EXIT_STDIO_GRACE_MS);
+      if (isProcessGroupAlive(childPid)) {
+        postExitTimer = setTimeout(settleFromExit, EXIT_STDIO_GRACE_MS);
+      }
     });
 
     child.on("close", () => {
